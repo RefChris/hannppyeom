@@ -15,7 +15,7 @@ export function usePwa() {
     const onInstalled = () => { setInstalled(true); setInstallable(false) }
     window.addEventListener('online', onNetwork); window.addEventListener('offline', onNetwork)
     window.addEventListener('beforeinstallprompt', onInstallPrompt); window.addEventListener('appinstalled', onInstalled)
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    if (import.meta.env.PROD && !window.Hannppyeom && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(reg => {
         registrationRef.current = reg
         if (reg.waiting) setUpdateReady(true)

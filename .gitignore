@@ -40,3 +40,10 @@ docs/PWA_Sites_이전배포.md
 .codex/
 .agents/
 *.tsbuildinfo
+
+# Android build output and machine-local settings
+android/.gradle/
+android/**/build/
+android/local.properties
+*.keystore
+*.jks

@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+android {
+    namespace = 'com.hannppyeom.app'
+    compileSdkVersion 'android-37.0'
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId = 'com.hannppyeom.app'
+        minSdk = 28
+        targetSdk = 37
+        versionCode = 1
+        versionName = '0.1.0'
+    }
+    sourceSets { main { assets.srcDirs = ['../../dist', layout.buildDirectory.dir('generated/studyAssets')] } }
+}
+tasks.register('prepareStudyContent', Copy) {
+    from '../../src/study-lock-content.json'
+    into layout.buildDirectory.dir('generated/studyAssets')
+}
+tasks.named('preBuild') { dependsOn 'prepareStudyContent' }
