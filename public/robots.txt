@@ -1,0 +1,4 @@
+# Block all compliant crawlers, including AI training and retrieval agents.
+# This also blocks search-engine crawling. This is not access control.
+User-agent: *
+Disallow: /
