@@ -76,3 +76,7 @@ npm.cmd run android:build
 ```
 
 자세한 범위와 실기기 확인 사항은 [Android 학습 잠금화면](docs/Android_학습_잠금화면.md)을 참고하세요.
+
+## GitHub 자동 배포
+
+main 변경을 Cloudflare Pages의 hannppyeom 프로젝트로 배포하는 Actions를 준비했습니다. 최초 1회 Cloudflare 계정 ID와 배포 토큰을 GitHub Secrets에 설정해야 작동합니다. [연결 안내](docs/GitHub_자동배포.md)를 참고하세요.
