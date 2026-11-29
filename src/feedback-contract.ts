@@ -1,6 +1,6 @@
 import { paragraphs } from './content.ts'
 
-export const RUBRIC_VERSION = 'grade3-rules-v4'
+export const RUBRIC_VERSION = 'grade3-rules-v5'
 export const CONTENT_VERSION = 'green-classroom-grade3-v3'
 export const MAX_ANSWER_LENGTH = 10000
 export const criterionIds = ['relevance', 'detail', 'expression'] as const
@@ -19,6 +19,7 @@ export type Assessment = {
 export type FeedbackRecord = {
   id: string; taskId: string; answer: string; evaluatedAt: string; model: string
   rubricVersion: string; contentVersion: string; assessment: Assessment
+  proposal?: string
 }
 export type FeedbackStore = Record<string, FeedbackRecord[]>
 
@@ -53,10 +54,10 @@ export function getAssessmentTask(id: string): AssessmentTask | null {
   const plan = /^plan:([0-2])$/.exec(id)
   if (plan) {
     const index = Number(plan[1])
-    return { id, title: ['나의 제안', '지문 속 근거', '나의 설명'][index],
-      prompt: ['우리 반에서 일회용품을 줄이기 위해 실천할 방법 하나를 제안해 보세요.', '우리 반에서 일회용품을 줄일 제안에 활용할 수 있는 지문 속 근거를 적어 보세요.', '우리 반에서 일회용품을 줄이는 방법이 왜 도움이 되는지 설명해 보세요.'][index],
-      guidance: ['생각 정리 메모다. 구체적이고 실행 가능한 방법인지 본다. 지문과 다른 타당한 실천 방법도 인정한다. 지문 인용은 필수가 아니다.', '생각 정리 메모다. 지문에 실제 있는 정보를 정확하게 찾았는지 본다. 완성된 주장이나 긴 글을 요구하지 않는다.', '생각 정리 메모다. 방법과 기대되는 결과 사이의 이유를 설명하는지 본다. 다른 입력칸을 보지 않았으므로 그 칸의 내용이 없다고 추정하거나 감점하지 않는다.'][index],
-      labels: { relevance: ['주제에 맞는 제안', '알맞은 근거 찾기', '이유 설명하기'][index], detail: ['실천 방법의 구체성', '지문 내용의 정확성', '원인과 결과 연결'][index], expression: '생각을 전하는 표현' }, reference: allReferences() }
+    return { id, title: ['나의 제안', '내 생각을 뒷받침하는 내용', '나의 설명'][index],
+      prompt: ['우리 반에서 일회용품을 줄이기 위해 실천할 방법 하나를 제안해 보세요.', '내 생각을 뒷받침 하는 내용은 무엇인가요?', '우리 반에서 일회용품을 줄이는 방법이 왜 도움이 되는지 설명해 보세요.'][index],
+      guidance: ['생각 정리 메모다. 구체적이고 실행 가능한 방법인지 본다. 지문과 다른 타당한 실천 방법도 인정한다. 지문 인용은 필수가 아니다.', '생각 정리 메모다. 제안과 연결되는 지문 속 근거나, 제안이 도움이 되는 이유를 살펴본다. 지문 인용과 긴 글은 필수가 아니다.', '생각 정리 메모다. 방법과 기대되는 결과 사이의 이유를 설명하는지 본다. 다른 입력칸을 보지 않았으므로 그 칸의 내용이 없다고 추정하거나 감점하지 않는다.'][index],
+      labels: { relevance: ['주제에 맞는 제안', '제안과의 연결', '이유 설명하기'][index], detail: ['실천 방법의 구체성', '근거나 이유의 구체성', '원인과 결과 연결'][index], expression: '생각을 전하는 표현' }, reference: allReferences() }
   }
   if (id === 'writing') return { id, title: '나의 초록 약속 글쓰기',
     prompt: '우리 반 친구들에게 일회용품을 줄일 실천 방법 하나를 제안하세요. 지문 속 근거와 그 방법이 도움이 되는 이유를 함께 쓰세요.',
@@ -78,5 +79,5 @@ export function isAssessment(value: unknown): value is Assessment {
 export function isFeedbackRecord(value: unknown): value is FeedbackRecord {
   if (!value || typeof value !== 'object') return false
   const r = value as FeedbackRecord
-  return shortText(r.id, 100) && shortText(r.taskId, 30) && !!getAssessmentTask(r.taskId) && shortText(r.answer, MAX_ANSWER_LENGTH) && shortText(r.evaluatedAt, 50) && Number.isFinite(Date.parse(r.evaluatedAt)) && shortText(r.model, 100) && shortText(r.rubricVersion, 100) && shortText(r.contentVersion, 100) && isAssessment(r.assessment)
+  return shortText(r.id, 100) && shortText(r.taskId, 30) && !!getAssessmentTask(r.taskId) && shortText(r.answer, MAX_ANSWER_LENGTH) && shortText(r.evaluatedAt, 50) && Number.isFinite(Date.parse(r.evaluatedAt)) && shortText(r.model, 100) && shortText(r.rubricVersion, 100) && shortText(r.contentVersion, 100) && (r.proposal === undefined || (typeof r.proposal === 'string' && r.proposal.length <= MAX_ANSWER_LENGTH)) && isAssessment(r.assessment)
 }

@@ -48,3 +48,18 @@ test('A saved first review survives edits and is shared with older submitted wri
   assert.equal(firstFeedback(records, 'plan:0'), plan)
   assert.equal(firstFeedback(records, 'plan:1'), undefined)
 })
+test('The second prompt accepts a benefit that supports the first proposal', () => {
+  const record = createLocalFeedback('plan:1', '재활용 박스를 만들면친구들이 재활용을 더 할수 있어요!', undefined, '저는 재활용을 해볼래요')
+  assert.equal(feedbackReady(record), true)
+  assert.equal(proposalHighlight(record), '제안하신 방법이 어떤 변화를 가져오는지 설명하셨습니다.')
+  assert.equal(record.proposal, '저는 재활용을 해볼래요')
+})
+test('The second prompt distinguishes a different proposal and accepts a related source fact', () => {
+  const fact = '여분의 컵을 빌려 쓰고 돌려놓았습니다.'
+  const unmatched = createLocalFeedback('plan:1', fact, undefined, '교실에 재활용 박스를 만들래요.')
+  assert.equal(feedbackReady(unmatched), false)
+  assert.match(summarizeFeedback(unmatched)[0], /첫 번째 칸/)
+  const matched = createLocalFeedback('plan:1', fact, undefined, '교실에 여분의 다회용 컵을 준비해요.')
+  assert.equal(feedbackReady(matched), true)
+  assert.match(proposalHighlight(matched) ?? '', /지문 속 내용/)
+})

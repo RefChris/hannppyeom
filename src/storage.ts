@@ -1,6 +1,7 @@
-import { isFeedbackRecord } from './feedback-contract.ts'
+import { MAX_ANSWER_LENGTH, RUBRIC_VERSION, isFeedbackRecord } from './feedback-contract.ts'
 import type { FeedbackStore } from './feedback-contract'
 import { questions } from './content.ts'
+import { analyseAnswer } from './feedback-rules.ts'
 export type Attempt = { answers: number[]; resolvedAnswers?: number[]; evidence: number[]; at: string }
 export type Submission = { text: string; at: string }
 export type LearningState = {
@@ -30,6 +31,12 @@ export function loadState(): { state: LearningState; warning: string } {
       for (const [field, list] of Object.entries(s.feedbackRecords).slice(0, 300)) {
         if (/^(thought|note:[0-4]|plan:[0-2]|writing|reflection|submission:[\w:.+-]+)$/.test(field) && Array.isArray(list)) feedbackRecords[field] = list.filter(isFeedbackRecord).slice(-5)
       }
+    }
+    const supportHistory = feedbackRecords['plan:1']
+    const firstSupportReview = supportHistory?.[0]
+    if (firstSupportReview?.taskId === 'plan:1' && firstSupportReview.proposal === undefined) {
+      const proposal = s.plan[0].trim().slice(0, MAX_ANSWER_LENGTH)
+      supportHistory[0] = { ...firstSupportReview, proposal, rubricVersion: RUBRIC_VERSION, assessment: analyseAnswer('plan:1', firstSupportReview.answer, proposal) }
     }
     // Keep old answers and attempts. Only previously submitted answers count as checked.
     const previousChecked = numbers(s.quizChecked, 5, -1, 3) ? [...s.quizChecked] : s.quizReview && s.attempts.length > 0 ? [...s.attempts.at(-1).answers] : [-1, -1, -1, -1, -1]

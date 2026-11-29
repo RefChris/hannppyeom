@@ -59,6 +59,28 @@ const actor = /우리(?:도|는|가|\s*반)?|나는|내가|각자|친구|사용�
 const detail = /우리\s*반|각자|친구|사용한\s*사람|당번|마신\s*뒤|사용한\s*뒤|사용\s*후|매일|일주일|학교|교실|생일\s*파티|잔치|급식|아침|점심|이름표|보관대|가방|먼저|다음에|돌려놓/
 const causal = /왜냐|때문|그래서|그러면|그러므로|따라서|덕분|그렇게\s*하면|방법을\s*쓰면|(?:하|쓰|오|두|으|지키|빌리|씻으|준비하|챙기|바꾸|가져가|담으)면/
 const outcome = /줄|덜|아끼|절약|깨끗|위생|안전|참여|함께|누구나|모두|버리지|쓰지|사용하지|오래|변화|확인|낭비|다시/
+const supportCondition = /왜냐하면|그래서|그러면|따라서|덕분에|(?:만들|설치하|모으|넣으|두|놓으|하|쓰|오|지키|빌리|씻으|챙기|바꾸|담으)면/
+const supportEffect = /줄|덜\s*(?:쓰|버리)|아끼|절약|깨끗|위생|참여|낭비|(?:재활용|분리\s*(?:배출|수거)).{0,12}(?:더|쉽|늘|편)|(?:다시\s*쓸|여러\s*번\s*쓸)\s*수/
+const proposalThemes = [
+  proposalDirections[0].pattern,
+  /컵|물\s*병|텀블러|다회용/,
+  /수저|도시락|접시/,
+  /비닐|봉지|장바구니|포장/,
+  /손수건|휴지/,
+]
+
+function explainsBenefit(sentence: string) {
+  if (/지문(?:에|을)|글(?:에서|에\s*따르면)/.test(sentence)) return false
+  const condition = supportCondition.exec(sentence)
+  const result = condition ? sentence.slice(condition.index + condition[0].length) : sentence
+  return (condition !== null || /때문|어서|아서|해서/.test(sentence)) && supportEffect.test(result)
+}
+
+function connectsToProposal(proposal: string, sentence: string) {
+  if (!proposal || /이\s*방법|그\s*방법|이렇게|그렇게|그러면/.test(sentence)) return true
+  const themes = proposalThemes.filter(theme => theme.test(proposal))
+  return !themes.length || themes.some(theme => theme.test(sentence))
+}
 const attribution = /지문|글(?:에서|에서는|에\s*따르면|을\s*보면|에서처럼)|친구들은|글\s*속|여든|스무|예순|80|20|60/
 const reflection = /알게|알았|배웠|깨달|새롭|처음에는|지금은|생각이|생각했|느꼈|앞으로|중요|필요/
 const predicate = /[가-힣]+(?:다|요|자|까|죠|함|임|음)(?=[\s.!?]|$)|기\s*때문|수\s*있|하면|하려고|하고\s*싶/
@@ -82,7 +104,7 @@ function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
   return (h >>> 0).toString(36)
 }
-export function analyseAnswer(taskId: string, answer: string): Assessment {
+export function analyseAnswer(taskId: string, answer: string, proposal = ''): Assessment {
   const task = getAssessmentTask(taskId)
   if (!task) throw new Error('지원하지 않는 과제입니다.')
   const text = answer.trim()
@@ -108,8 +130,9 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
   const caution = sentences.find(s => /(?:씻지\s*않아도|안\s*씻어도).{0,15}(?:괜찮|깨끗|위생|안전)|씻을\s*필요(?:가)?\s*없|(?:종이컵|일회용품).{0,15}(?:많이|더).{0,6}(?:쓰자|쓰면\s*좋|사용하자|사용합시다)|(?:스무|20)\s*개?에서\s*(?:여든|80)\s*개?로?\s*줄/.test(s))
   const factMatches = facts.flatMap(f => sentences.filter(s => f.groups.every(pattern => pattern.test(s))).map(sentence => ({ fact: f, sentence })))
   const allowedMatches = factMatches.filter(m => task.reference.some(r => r.paragraph === m.fact.paragraph))
-  const sourceMatches = allowedMatches.filter(m => taskId !== 'writing' || attribution.test(m.sentence))
-  const relevant = relatedSentences.length > 0 && !listOnly
+  const sourceMatches = allowedMatches.filter(m => taskId === 'plan:1' ? connectsToProposal(proposal, m.sentence) : taskId !== 'writing' || attribution.test(m.sentence))
+  const supportReasons = taskId === 'plan:1' ? sentences.filter(explainsBenefit) : []
+  const relevant = (relatedSentences.length > 0 || supportReasons.length > 0) && !listOnly
 
   if (caution) add('sourceCheck', 'review', '지문의 약속이나 수치와 다르게 읽힐 수 있는 표현을 찾았어요. 아래 표현을 지문에 나온 약속이나 조사 결과와 비교해 보세요.', [caution], '컵을 어떻게 관리하기로 했고, 사용량은 어느 방향으로 바뀌었나요?', '지문과 다시 비교하기')
   if (listOnly) add('list', 'improve', '낱말을 나열한 부분만으로는 생각 사이의 관계를 확인하기 어려워요. 낱말 두 개를 골라 행동이나 이유를 담은 문장으로 이어 보세요.', [sentences[0] || text], '무엇을 어떻게 하려는지 한 문장으로 말해 볼까요?', '낱말을 문장으로 잇기')
@@ -145,7 +168,19 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
         add('concrete', concrete && !listOnly ? 'found' : 'improve', concrete ? '행동과 함께 실천할 사람·때·장소·순서를 알려 주는 표현이 보여요.' : '실천할 사람, 때, 장소, 순서 중 하나를 행동과 함께 덧붙이면 방법을 더 쉽게 떠올릴 수 있어요.', concrete ? [concrete] : [])
       }
     }
-    if (taskId === 'writing' || taskId === 'plan:1') {
+    if (taskId === 'plan:1') {
+      const reason = supportReasons.find(sentence => connectsToProposal(proposal, sentence))
+      const source = sourceMatches[0]?.sentence
+      const support = reason ?? source
+      const found = !!support && !caution && !listOnly
+      const guidance = supportReasons.length || allowedMatches.length
+        ? '첫 번째 칸에서 제안하신 방법과 어떤 관련이 있는지 한 문장으로 이어 보세요.'
+        : '제안하신 방법을 쓰면 무엇이 달라지는지, 또는 도움이 되는 근거를 한 가지 적어 보세요.'
+      add('evidence', found ? 'found' : 'review', found
+        ? reason ? '제안하신 방법이 어떤 변화를 가져오는지 설명하셨습니다.' : '제안을 뒷받침하는 지문 속 내용을 적으셨습니다.'
+        : guidance, found ? [support] : [], guidance, '제안을 뒷받침하는 내용')
+    }
+    if (taskId === 'writing') {
       const matched = sourceMatches[0]
       add('evidence', matched && !caution && !listOnly ? 'found' : 'review', matched && !caution && !listOnly ? `지문에 나오는 ‘${matched.fact.title}’과 연결되는 표현을 찾았어요. 지문의 뜻과 같고 내 생각에 알맞은 근거인지 직접 확인해 보세요.` : allowedMatches.length > 0 && !attribution.test(text) && taskId === 'writing' ? '지문과 비슷한 내용은 보여요. 지문에서 가져온 근거라면 그 출처와 내 제안과의 관계를 분명하게 밝혀 보세요.' : '지문 속 사실을 근거로 쓴 부분인지 아직 확인하기 어려워요. 관련 문단에서 알맞은 내용을 찾고, 그 뜻을 정확히 옮겼는지 비교해 보세요.', matched && !caution ? [matched.sentence] : [])
     }
@@ -181,7 +216,7 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
     evidence: task.reference.length > 0 && !caution ? evidence : [],
   }
 }
-export function createLocalFeedback(taskId: string, answer: string, at = new Date().toISOString()): FeedbackRecord {
+export function createLocalFeedback(taskId: string, answer: string, at = new Date().toISOString(), proposal = ''): FeedbackRecord {
   const text = answer.trim()
-  return { id: `local-${at}-${hash(taskId + text)}`, taskId, answer: text, evaluatedAt: at, model: LOCAL_ENGINE, rubricVersion: RUBRIC_VERSION, contentVersion: CONTENT_VERSION, assessment: analyseAnswer(taskId, text) }
+  return { id: `local-${at}-${hash(taskId + text)}`, taskId, answer: text, evaluatedAt: at, model: LOCAL_ENGINE, rubricVersion: RUBRIC_VERSION, contentVersion: CONTENT_VERSION, assessment: analyseAnswer(taskId, text, proposal), ...(taskId === 'plan:1' ? { proposal } : {}) }
 }

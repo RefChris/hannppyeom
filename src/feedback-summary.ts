@@ -5,13 +5,13 @@ export function feedbackReady(record: FeedbackRecord): boolean {
   return record.assessment.status === 'reviewed' && checks.length > 0 && checks.every(check => check.state === 'found')
 }
 
-function shortAdvice(check: RuleCheck): string {
+function shortAdvice(check: RuleCheck, taskId: string): string {
   switch (check.id) {
     case 'start': case 'list': return '떠오른 낱말을 한 문장으로 이어 보세요.'
     case 'topic': return '일회용품을 줄일 방법을 한 가지 적어 보세요.'
     case 'action': return check.question
     case 'concrete': return '언제 할지, 어디에서 할지 한 가지 덧붙여 보세요.'
-    case 'evidence': return check.reason.includes('출처') ? '글에서 찾은 내용은 ‘글에서는’으로 시작해 보세요.' : '내 생각을 뒷받침할 내용을 지문에서 하나 찾아 넣어 보세요.'
+    case 'evidence': return taskId === 'plan:1' ? check.question : check.reason.includes('출처') ? '글에서 찾은 내용은 ‘글에서는’으로 시작해 보세요.' : '내 생각을 뒷받침할 내용을 지문에서 하나 찾아 넣어 보세요.'
     case 'reason': return '그 방법이 왜 도움이 되는지 한 문장 덧붙여 보세요.'
     case 'summary': return '메모할 부분을 다시 읽고 중요한 내용만 한 문장으로 적어 보세요.'
     case 'reflection': return '새롭게 알게 된 점을 한 가지 적어 보세요.'
@@ -25,6 +25,7 @@ function shortAdvice(check: RuleCheck): string {
 export function proposalHighlight(record: FeedbackRecord): string | undefined {
   const checks = record.assessment.checks ?? []
   if (checks.some(check => ['sourceCheck', 'start', 'list'].includes(check.id))) return
+  if (record.taskId === 'plan:1') return checks.find(check => check.id === 'evidence' && check.state === 'found')?.reason
   const action = checks.find(check => check.id === 'action')
   if (!action) return
   if (action.state === 'found') return action.reason
@@ -35,11 +36,13 @@ export function summarizeFeedback(record: FeedbackRecord): string[] {
   if (!checks?.length) return nextSteps.slice(0, 2)
   const issues = checks.filter(check => check.state !== 'found')
   const starting = issues.find(check => ['start', 'list'].includes(check.id))
-  if (starting) return [shortAdvice(starting)]
+  if (starting) return [shortAdvice(starting, record.taskId)]
   if (issues.some(check => check.id === 'action') && issues.some(check => check.id === 'topic')) return ['일회용품을 줄일 방법을 한 문장으로 적어 보세요.']
   const priority = ['sourceCheck', 'copy', 'summary', 'action', 'evidence', 'reason', 'topic', 'reflection', 'reflectionDetail', 'concrete', 'clarity']
   const actionMissing = issues.some(check => check.id === 'action')
-  const messages = issues.filter(check => !actionMissing || check.id !== 'concrete').sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id)).map(shortAdvice)
+  const supportMissing = record.taskId === 'plan:1' && issues.some(check => check.id === 'evidence')
+  const messages = issues.filter(check => (!actionMissing || check.id !== 'concrete') && (!supportMissing || check.id !== 'topic'))
+    .sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id)).map(check => shortAdvice(check, record.taskId))
   const brief = [...new Set(messages)].slice(0, 2)
   return brief.length ? brief : ['내용이 자연스럽게 이어지는지 한 번 더 읽어 보세요.']
 }

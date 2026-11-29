@@ -45,6 +45,21 @@ test('Old submitted quizzes are restored as checked without losing writing', () 
   assert.deepEqual(loaded.state.quizChecked, [1, 2, 3, 0, 2])
   assert.equal(loaded.state.draft, state.draft)
 })
+test('Saved support feedback is updated once without issuing another review', () => {
+  const proposal = '저는 재활용을 해볼래요'
+  const answer = '재활용 박스를 만들면 친구들이 재활용을 더 할 수 있어요.'
+  const legacy = { ...createLocalFeedback('plan:1', answer), rubricVersion: 'grade3-rules-v4', proposal: undefined }
+  values.set(STORAGE_KEY, JSON.stringify({ ...freshState(), plan: [proposal, answer, ''], feedbackRecords: { 'plan:1': [legacy] } }))
+  const loaded = loadState().state
+  const updated = loaded.feedbackRecords['plan:1'][0]
+  assert.equal(updated.id, legacy.id)
+  assert.equal(updated.proposal, proposal)
+  assert.equal(updated.assessment.checks?.find(check => check.id === 'evidence')?.state, 'found')
+
+  loaded.plan[0] = '저는 텀블러를 쓰겠습니다.'
+  values.set(STORAGE_KEY, JSON.stringify(loaded))
+  assert.deepEqual(loadState().state.feedbackRecords['plan:1'], [updated])
+})
 test('Old unchecked answers remain selected but resume from the first unchecked question', () => {
   const state = { ...freshState(), question: 3, answers: [0, 2, -1, 1, -1] }
   delete (state as Partial<typeof state>).quizChecked
