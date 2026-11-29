@@ -41,7 +41,20 @@ const mainFacts = ['resources', 'investigation', 'hygiene', 'spare', 'compare']
 const topic = /일회용|종이\s*컵|다회용|재사용|쓰레기|자원|환경|분리\s*수거|재활용|물\s*병|텀블러|컵|위생|씻|물기|장바구니|손수건|비닐|봉지|포장|도시락|수저|접시/
 const object = /컵|일회용|쓰레기|자원|물병|텀블러|장바구니|손수건|비닐|봉지|포장|도시락|수저|접시|종이|물기/
 const action = /가져|챙|씻|말리|말려|빌리|빌려|돌려|줄이|줄일|줄여|줄였|줄어|아끼|절약|덜\s*(?:쓰|버리)|다시\s*(?:쓰|사용)|재사용|나눠|나누|바꾸|모으|모아|담아|준비|보관|분리|재활용|쓰지\s*않|버리지\s*않|사용하|사용합|사용해|쓰자|써요|씁|쓰면|쓰겠|쓸/
-const intention = /하자|합시다|하겠|하길|해야|하면\s*(?:좋|어떨)|하면\s*됩니다|제안|쓰자|씁시다|쓰면\s*좋|씻자|가져오자|챙기자|두자|놓자|줄이자|보관하자|사용하자|않겠|바꿉시다|[가-힣]+시다|[가-힣]+면\s*좋/
+const proposalDirections = [
+  { pattern: /재활용|분리\s*(?:수거|배출)/, feedback: '재활용에 대한 생각을 적었어요.', question: '어떤 물건을 어디에 모을지 한 가지 적어 보세요.' },
+  { pattern: /재사용|다시\s*(?:쓰|사용)|여러\s*번/, feedback: '물건을 다시 쓰는 생각을 적었어요.', question: '어떤 물건을 다시 쓸지 한 가지 적어 보세요.' },
+  { pattern: /줄이|줄일|줄여|덜\s*(?:쓰|버리)|아끼|절약/, feedback: '쓰레기를 줄이거나 자원을 아끼려는 생각을 적었어요.', question: '덜 쓰고 싶은 물건 하나를 골라 대신 무엇을 쓸지 적어 보세요.' },
+]
+const practicalMethod = /가져|챙|씻|말리|말려|빌리|빌려|돌려|다시\s*(?:쓰|사용)|재사용|나눠|나누|바꾸|모으|모아|담[아을]|준비|보관|쓰지\s*않|버리지\s*않|사용하|사용합|사용해|쓰자|써요|씁|쓰면|쓰겠|쓸/
+const recyclableItem = /종이|플라스틱|페트병|캔|병뚜껑|유리병|상자|우유\s*팩|신문|비닐|컵/
+const sorting = /분리|따로|나눠|나누|재활용(?:함|통|통에)|수거함/
+
+function hasProposalMethod(sentence: string) {
+  if (recyclableItem.test(sentence) && sorting.test(sentence)) return true
+  return object.test(sentence) && practicalMethod.test(sentence)
+}
+const intention = /하자|합시다|하겠|하길|해야|하면\s*(?:좋|어떨)|하면\s*됩니다|제안|쓰자|씁시다|쓰면\s*좋|씻자|가져오자|챙기자|두자|놓자|줄이자|보관하자|사용하자|않겠|바꿉시다|[가-힣]+시다|[가-힣]+면\s*좋|(?:할|쓸|올|낼|볼|놓을|담을|씻을|넣을|모을|챙길)\s*래요/
 const actor = /우리(?:도|는|가|\s*반)?|나는|내가|각자|친구|사용한\s*사람|당번/
 const detail = /우리\s*반|각자|친구|사용한\s*사람|당번|마신\s*뒤|사용한\s*뒤|사용\s*후|매일|일주일|학교|교실|생일\s*파티|잔치|급식|아침|점심|이름표|보관대|가방|먼저|다음에|돌려놓/
 const causal = /왜냐|때문|그래서|그러면|그러므로|따라서|덕분|그렇게\s*하면|방법을\s*쓰면|(?:하|쓰|오|두|으|지키|빌리|씻으|준비하|챙기|바꾸|가져가|담으)면/
@@ -88,8 +101,8 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
   }
   const tokens = text.match(/[가-힣a-zA-Z0-9]+/g) || []
   const listOnly = tokens.length >= 5 && (!sentences.some(s => predicate.test(s)) || (/[,:，]/.test(text) && !/[.!?。！？]/.test(text) && !predicate.test(text)))
-  const relatedSentences = sentences.filter(s => topic.test(s))
-  const actions = sentences.filter(s => object.test(s) && action.test(s))
+  const relatedSentences = sentences.filter(s => topic.test(s) || (recyclableItem.test(s) && sorting.test(s)))
+  const actions = relatedSentences.filter(hasProposalMethod)
   const ownActions = actions.filter(s => intention.test(s) || (actor.test(s) && /(?:해요|써요|챙겨요|가져와요|씻어요|씁니다|사용합니다|가져옵니다|보관합니다|줄입니다)/.test(s)))
   const reasonSentences = sentences.filter(s => causal.test(s) && outcome.test(s) && (topic.test(s) || /그러면|그래서|그렇게/.test(s)))
   const caution = sentences.find(s => /(?:씻지\s*않아도|안\s*씻어도).{0,15}(?:괜찮|깨끗|위생|안전)|씻을\s*필요(?:가)?\s*없|(?:종이컵|일회용품).{0,15}(?:많이|더).{0,6}(?:쓰자|쓰면\s*좋|사용하자|사용합시다)|(?:스무|20)\s*개?에서\s*(?:여든|80)\s*개?로?\s*줄/.test(s))
@@ -117,10 +130,16 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
     const specific = relatedSentences.find(s => action.test(s) || /위생|자원|사용량|여분|기록|비교/.test(s))
     add('reflectionDetail', specific && !listOnly ? 'found' : 'review', specific ? '배운 내용이나 생활 속 방법을 구체적으로 적은 부분이 보여요.' : '어떤 내용에서 그런 생각을 했는지, 또는 앞으로 무엇을 할지 한 가지를 적어 보세요.', specific ? [specific] : [])
   } else {
-    add('topic', relevant ? 'found' : 'review', relevant ? '물음과 연결되는 대상이나 행동 표현을 찾았어요. 이 표현이 내 중심 생각을 잘 보여 주는지도 읽어 보세요.' : '일회용품을 줄이는 주제와의 연결을 아직 분명하게 찾지 못했어요. 다른 표현을 쓴 경우에도 내 생각과 주제의 관계를 직접 확인해 보세요.', relevant ? [relatedSentences[0]] : [])
-    if (taskId === 'thought' || taskId === 'plan:0' || taskId === 'writing') {
+    const evaluatesProposal = taskId === 'thought' || taskId === 'plan:0' || taskId === 'writing'
+    const direction = evaluatesProposal ? proposalDirections.find(item => relatedSentences.some(s => item.pattern.test(s))) : undefined
+    add('topic', relevant ? 'found' : 'review', relevant ? direction?.feedback ?? '글의 주제와 연결되는 생각을 적었어요.' : '일회용품을 줄이는 주제와의 연결을 아직 분명하게 찾지 못했어요. 다른 표현을 쓴 경우에도 내 생각과 주제의 관계를 직접 확인해 보세요.', relevant ? [relatedSentences[0]] : [])
+    if (evaluatesProposal) {
       const foundAction = taskId === 'writing' ? ownActions[0] : actions[0]
-      add('action', foundAction && !listOnly && !caution ? 'found' : 'improve', foundAction && !listOnly && !caution ? '대상과 행동을 함께 적은 부분을 찾았어요. 친구들이 실제로 따라 할 수 있는 방법인지 확인해 보세요.' : '무엇을 어떻게 할지 나의 제안이 더 분명히 드러나도록 적어 보세요. 방법을 떠올렸다면 내 제안이라는 것도 밝혀 주세요.', foundAction ? [foundAction] : [])
+      const actionable = foundAction && !listOnly && !caution
+      const guidance = taskId === 'writing' && actions.length > 0 && !foundAction
+        ? '우리 반에서는 무엇을 해 보자고 제안하고 싶은지 적어 보세요.'
+        : direction?.question ?? '어떤 물건을 어떻게 쓰거나 바꿀지 한 가지 적어 보세요.'
+      add('action', actionable ? 'found' : 'improve', actionable ? '어떤 물건에 어떤 행동을 할지 함께 적었어요.' : guidance, foundAction ? [foundAction] : [], guidance)
       if (taskId !== 'writing') {
         const concrete = actions.find(s => detail.test(s))
         add('concrete', concrete && !listOnly ? 'found' : 'improve', concrete ? '행동과 함께 실천할 사람·때·장소·순서를 알려 주는 표현이 보여요.' : '실천할 사람, 때, 장소, 순서 중 하나를 행동과 함께 덧붙이면 방법을 더 쉽게 떠올릴 수 있어요.', concrete ? [concrete] : [])

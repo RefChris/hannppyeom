@@ -1,6 +1,6 @@
 import { paragraphs } from './content.ts'
 
-export const RUBRIC_VERSION = 'grade3-rules-v2'
+export const RUBRIC_VERSION = 'grade3-rules-v3'
 export const CONTENT_VERSION = 'green-classroom-grade3-v3'
 export const MAX_ANSWER_LENGTH = 10000
 export const criterionIds = ['relevance', 'detail', 'expression'] as const
