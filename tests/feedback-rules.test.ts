@@ -64,7 +64,10 @@ test('Reversed cup counts are marked for source comparison', () => {
 })
 test('Summarizing another paragraph points back to the requested paragraph', () => {
   const result = check('note:0', '여분의 컵을 빌려 쓰고 돌려놓아요.', 'summary')!
-  assert.equal(result.state, 'review'); assert.match(result.reason, /4문단/); assert.match(result.reason, /1문단/)
+  assert.equal(result.state, 'review')
+  assert.match(result.reason, /여분의 컵/)
+  assert.match(result.reason, /자원과 쓰레기/)
+  assert.doesNotMatch(result.reason, /\d+\s*문단/)
 })
 test('Each paragraph accepts its main concepts in a concise paraphrase', () => {
   const notes = ['일회용품을 줄여 자원을 아껴요.', '종이컵을 세고 사용한 원인을 조사했어요.', '컵을 씻고 말려 보관해야 해요.', '컵을 잊으면 여분의 컵을 빌려요.', '실천 전후의 종이컵 사용량을 비교해요.']

@@ -35,7 +35,7 @@ export function getAssessmentTask(id: string): AssessmentTask | null {
   const note = /^note:([0-4])$/.exec(id)
   if (note) {
     const index = Number(note[1])
-    return { id, title: `${index + 1}문단 한 줄 메모`, prompt: `${index + 1}문단의 가장 중요한 내용을 자기 말로 요약해 보세요.`,
+    return { id, title: `한 줄 메모 ${index + 1}`, prompt: '이 부분에서 가장 중요한 내용을 내 말로 요약해 보세요.',
       guidance: '한 줄 메모이므로 짧다는 이유로 감점하지 않는다. 해당 문단의 중심 내용을 정확히 담았는지, 사소한 예와 핵심을 구분했는지 본다. 다른 문단의 정보를 요구하지 않는다.',
       labels: { relevance: '중심 내용 찾기', detail: '핵심 내용과의 연결', expression: '내 말로 요약하기' }, reference: [{ paragraph: index + 1, text: paragraphs[index] }] }
   }

@@ -98,15 +98,19 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
   const sourceMatches = allowedMatches.filter(m => taskId !== 'writing' || attribution.test(m.sentence))
   const relevant = relatedSentences.length > 0 && !listOnly
 
-  if (caution) add('sourceCheck', 'review', '지문의 약속이나 수치와 다르게 읽힐 수 있는 표현을 찾았어요. 아래 부분을 3~5문단과 비교해 보세요.', [caution], '컵을 어떻게 관리하기로 했고, 사용량은 어느 방향으로 바뀌었나요?', '지문과 다시 비교하기')
+  if (caution) add('sourceCheck', 'review', '지문의 약속이나 수치와 다르게 읽힐 수 있는 표현을 찾았어요. 아래 표현을 지문에 나온 약속이나 조사 결과와 비교해 보세요.', [caution], '컵을 어떻게 관리하기로 했고, 사용량은 어느 방향으로 바뀌었나요?', '지문과 다시 비교하기')
   if (listOnly) add('list', 'improve', '낱말을 나열한 부분만으로는 생각 사이의 관계를 확인하기 어려워요. 낱말 두 개를 골라 행동이나 이유를 담은 문장으로 이어 보세요.', [sentences[0] || text], '무엇을 어떻게 하려는지 한 문장으로 말해 볼까요?', '낱말을 문장으로 잇기')
 
   if (taskId.startsWith('note:')) {
     const index = Number(taskId.slice(-1))
     const main = allowedMatches.find(m => m.fact.id === mainFacts[index] || (index === 4 && m.fact.id === 'numbers'))
     const other = factMatches.find(m => m.fact.paragraph !== index + 1)
-    if (main && !listOnly && !caution) add('summary', 'found', `${index + 1}문단의 중심 개념과 연결되는 표현을 찾았어요. 빠뜨리거나 뜻을 바꾼 부분이 없는지도 확인해 보세요.`, [main.sentence])
-    else add('summary', 'review', other ? `${other.fact.paragraph}문단과 관련된 표현이 보여요. 지금은 ${index + 1}문단의 중심 내용을 정리하는 칸이니 해당 문단을 다시 읽어 보세요.` : `${index + 1}문단의 중심 내용을 나타내는 표현을 아직 충분히 확인하지 못했어요. '${facts.find(f => f.id === mainFacts[index])!.title}'을 중심으로 내 말로 정리해 보세요.`, other ? [other.sentence] : [])
+    if (main && !listOnly && !caution) add('summary', 'found', '읽은 부분의 중심 내용과 연결되는 표현을 찾았어요. 빠뜨리거나 뜻을 바꾼 부분이 없는지도 확인해 보세요.', [main.sentence])
+    else {
+      const topic = facts.find(f => f.id === mainFacts[index])!.title
+      const observation = other ? `쓴 글은 ‘${other.fact.title}’과 관련 있어요.` : '이 부분의 중심 내용이 아직 뚜렷하게 드러나지 않아요.'
+      add('summary', 'review', `${observation} ‘${topic}’을 내 말로 정리해 보세요.`, other ? [other.sentence] : [])
+    }
   } else if (taskId === 'reflection') {
     const reflective = sentences.find(s => reflection.test(s))
     add('reflection', reflective && !listOnly ? 'found' : 'improve', reflective ? '새롭게 알게 된 점이나 앞으로의 생각을 나타내는 표현을 찾았어요. 실제 내 생각과 맞는지 살펴봐요.' : '오늘 알게 된 점이나 달라진 생각을 드러내는 말을 덧붙여 보세요. 느낀 감정에는 정답이 없어요.', reflective ? [reflective] : [])
@@ -124,7 +128,7 @@ export function analyseAnswer(taskId: string, answer: string): Assessment {
     }
     if (taskId === 'writing' || taskId === 'plan:1') {
       const matched = sourceMatches[0]
-      add('evidence', matched && !caution && !listOnly ? 'found' : 'review', matched && !caution && !listOnly ? `${matched.fact.paragraph}문단의 '${matched.fact.title}'과 연결되는 표현을 찾았어요. 지문의 뜻과 같고 내 생각에 알맞은 근거인지 직접 확인해 보세요.` : allowedMatches.length > 0 && !attribution.test(text) && taskId === 'writing' ? '지문과 비슷한 내용은 보여요. 지문에서 가져온 근거라면 그 출처와 내 제안과의 관계를 분명하게 밝혀 보세요.' : '지문 속 사실을 근거로 쓴 부분인지 아직 확인하기 어려워요. 관련 문단에서 알맞은 내용을 찾고, 그 뜻을 정확히 옮겼는지 비교해 보세요.', matched && !caution ? [matched.sentence] : [])
+      add('evidence', matched && !caution && !listOnly ? 'found' : 'review', matched && !caution && !listOnly ? `지문에 나오는 ‘${matched.fact.title}’과 연결되는 표현을 찾았어요. 지문의 뜻과 같고 내 생각에 알맞은 근거인지 직접 확인해 보세요.` : allowedMatches.length > 0 && !attribution.test(text) && taskId === 'writing' ? '지문과 비슷한 내용은 보여요. 지문에서 가져온 근거라면 그 출처와 내 제안과의 관계를 분명하게 밝혀 보세요.' : '지문 속 사실을 근거로 쓴 부분인지 아직 확인하기 어려워요. 관련 문단에서 알맞은 내용을 찾고, 그 뜻을 정확히 옮겼는지 비교해 보세요.', matched && !caution ? [matched.sentence] : [])
     }
     if (taskId === 'writing' || taskId === 'plan:2') add('reason', reasonSentences.length > 0 && !listOnly && !caution ? 'found' : 'improve', reasonSentences.length > 0 && !listOnly && !caution ? '이유나 조건을 잇는 말과 예상되는 변화를 가까이 적은 부분이 보여요. 그 방법 때문에 실제로 그런 결과가 생기는지도 확인해 보세요.' : '방법 뒤에 왜 도움이 되는지, 어떤 변화가 생기는지 덧붙여 보세요. 연결하는 말만 넣기보다 이유 자체를 설명하는 것이 중요해요.', reasonSentences[0] ? [reasonSentences[0]] : [])
   }
