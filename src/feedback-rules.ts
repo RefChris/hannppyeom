@@ -55,6 +55,7 @@ const outreachMessage = /(?:종이\s*컵|비닐\s*봉지|일회용\s*(?:수저|�
 const practicalMethod = /가져|챙|씻|말리|말려|빌리|빌려|돌려|다시\s*(?:쓰|사용)|재사용|나눠|나누|바꾸|모으|모아|담[아을]|준비|보관|쓰지\s*않|버리지\s*않|사용하|사용합|사용해|쓰자|써요|씁|쓰면|쓰겠|쓸/
 const recyclableItem = /종이|플라스틱|페트병|캔|병뚜껑|유리병|상자|우유\s*팩|신문|비닐|컵/
 const sorting = /분리|따로|나눠|나누|재활용(?:함|통|통에)|수거함/
+const relatesToTopic = (sentence: string) => topic.test(sentence) || (recyclableItem.test(sentence) && sorting.test(sentence))
 
 function hasProposalMethod(sentence: string) {
   if (outreachDirections.some(direction => direction.pattern.test(sentence))) return outreachMessage.test(sentence)
@@ -67,8 +68,11 @@ const actor = /우리(?:도|는|가|\s*반)?|나는|내가|각자|친구|사용�
 const detail = /우리\s*반|각자|친구|사용한\s*사람|당번|마신\s*뒤|사용한\s*뒤|사용\s*후|매일|일주일|학교|교실|생일\s*파티|잔치|급식|아침|점심|이름표|보관대|가방|먼저|다음에|돌려놓/
 const causal = /왜냐|때문|그래서|그러면|그러므로|따라서|덕분|그렇게\s*하면|방법을\s*쓰면|(?:하|쓰|오|두|으|지키|빌리|씻으|준비하|챙기|바꾸|가져가|담으)면/
 const outcome = /줄|덜|아끼|절약|깨끗|위생|안전|참여|함께|누구나|모두|버리지|쓰지|사용하지|오래|변화|확인|낭비|다시/
-const supportCondition = /왜냐하면|그래서|그러면|따라서|덕분에|(?:만들|설치하|모으|넣으|두|놓으|붙이|알리|보여\s*주|하|쓰|오|지키|빌리|씻으|챙기|바꾸|담으)면/
-const supportEffect = /줄|덜\s*(?:쓰|버리)|아끼|절약|깨끗|위생|참여|낭비|(?:재활용|분리\s*(?:배출|수거)).{0,12}(?:더|쉽|늘|편)|(?:다시\s*쓸|여러\s*번\s*쓸)\s*수/
+const resultConnector = /^(?:왜냐하면|그래서|그러면|그러므로|따라서|덕분에|그렇게\s*하면|이렇게\s*하면|그\s*덕분에)/
+const supportCondition = /[가-힣]{1,20}(?:다면|라면|으면|면)(?=[\s,，])|(?:만들|모으|넣으|두|놓으|붙이|알리|하|쓰|오|지키|빌리|씻으|챙기|바꾸|담으)면/
+const supportEffect = /줄(?:어|이|일|였)|덜\s*(?:쓰|버리)|아끼|절약|깨끗|위생|낭비|참여.{0,12}(?:쉽|늘|수\s*있)|(?:재활용|분리\s*(?:배출|수거)).{0,12}(?:더|쉽|늘|편)|(?:다시|오래|여러\s*번)\s*쓸\s*수/
+const refersToMethod = /이\s*방법|그\s*방법|이렇게|그렇게|그러면|그\s*덕분/
+const namesSource = /지문(?:에|을)|글(?:에서|에\s*따르면)/
 const proposalThemes = [
   proposalDirections[0].pattern,
   /컵|물\s*병|텀블러|다회용/,
@@ -77,19 +81,49 @@ const proposalThemes = [
   /손수건|휴지/,
 ]
 
-function explainsBenefit(sentence: string) {
-  if (/지문(?:에|을)|글(?:에서|에\s*따르면)/.test(sentence)) return false
-  const condition = supportCondition.exec(sentence)
-  const result = condition ? sentence.slice(condition.index + condition[0].length) : sentence
-  return (condition !== null || /때문|어서|아서|해서/.test(sentence)) && supportEffect.test(result)
+function findBenefits(sentences: string[]) {
+  return sentences.flatMap((sentence, index) => {
+    if (namesSource.test(sentence)) return []
+    const connector = resultConnector.exec(sentence)
+    const condition = connector ? null : supportCondition.exec(sentence)
+    const marker = connector ?? condition
+    const result = marker ? sentence.slice(marker.index + marker[0].length) : sentence
+    if (!supportEffect.test(result)) return []
+
+    const previous = sentences[index - 1]
+    const adjacentMethod = previous && !namesSource.test(previous) && !/^(?:하지만|그런데|반대로)/.test(sentence)
+      && (hasProposalMethod(previous) || outreachDirections.some(direction => direction.pattern.test(previous)))
+    if (!marker && !/기\s*때문|까닭|(?:어서|아서|해서)\s*[가-힣]/.test(sentence) && !adjacentMethod) return []
+
+    // Keep the condition and its result together, including when the result starts a new sentence.
+    const followsMethod = !condition && adjacentMethod
+    return [{ method: condition ? sentence.slice(0, condition.index + condition[0].length) : followsMethod ? previous : sentence,
+      excerpts: followsMethod ? [previous, sentence] : [sentence] }]
+  })
 }
 
 function connectsToProposal(proposal: string, sentence: string) {
-  if (!proposal || /이\s*방법|그\s*방법|이렇게|그렇게|그러면/.test(sentence)) return true
+  if (!proposal || refersToMethod.test(sentence)) return true
   const outreach = outreachDirections.some(direction => direction.pattern.test(proposal))
   if (outreach && outreachDirections.some(direction => direction.pattern.test(sentence))) return true
   const themes = proposalThemes.filter(theme => theme.test(proposal))
   return themes.length ? themes.some(theme => theme.test(sentence)) : !outreach
+}
+
+function findActions(sentences: string[]) {
+  return sentences.flatMap((sentence, index) => {
+    const previous = sentences[index - 1]
+    if (previous && !namesSource.test(previous) && outreachDirections.some(direction => direction.pattern.test(previous))
+      && outreachMessage.test(sentence) && /문구|내용|알리|전하|권하|하자고|쓰자고|붙이|적어서/.test(sentence)) {
+      return [{ sentence: previous + ' ' + sentence, excerpts: [previous, sentence] }]
+    }
+    if (previous && topic.test(previous) && object.test(previous) && !namesSource.test(previous)
+      && /^(?:대신|그걸|그것을|그러려면)/.test(sentence) && practicalMethod.test(sentence)) {
+      return [{ sentence: previous + ' ' + sentence, excerpts: [previous, sentence] }]
+    }
+    if (relatesToTopic(sentence) && hasProposalMethod(sentence)) return [{ sentence, excerpts: [sentence] }]
+    return []
+  })
 }
 const attribution = /지문|글(?:에서|에서는|에\s*따르면|을\s*보면|에서처럼)|친구들은|글\s*속|여든|스무|예순|80|20|60/
 const reflection = /알게|알았|배웠|깨달|새롭|처음에는|지금은|생각이|생각했|느꼈|앞으로|중요|필요/
@@ -133,16 +167,18 @@ export function analyseAnswer(taskId: string, answer: string, proposal = ''): As
   }
   const tokens = text.match(/[가-힣a-zA-Z0-9]+/g) || []
   const listOnly = tokens.length >= 5 && (!sentences.some(s => predicate.test(s)) || (/[,:，]/.test(text) && !/[.!?。！？]/.test(text) && !predicate.test(text)))
-  const relatedSentences = sentences.filter(s => topic.test(s) || (recyclableItem.test(s) && sorting.test(s)))
-  const actions = relatedSentences.filter(hasProposalMethod)
-  const ownActions = actions.filter(s => intention.test(s) || (actor.test(s) && /(?:해요|써요|챙겨요|가져와요|씻어요|씁니다|사용합니다|가져옵니다|보관합니다|줄입니다)/.test(s)))
-  const reasonSentences = sentences.filter(s => causal.test(s) && outcome.test(s) && (topic.test(s) || /그러면|그래서|그렇게/.test(s)))
+  const relatedSentences = sentences.filter(relatesToTopic)
+  const actions = findActions(sentences)
+  const ownActions = actions.filter(({ sentence }) => !namesSource.test(sentence) && (intention.test(sentence) || (actor.test(sentence) && /(?:해요|써요|챙겨요|가져와요|씻어요|씁니다|사용합니다|가져옵니다|보관합니다|줄입니다)/.test(sentence))))
+  const benefitRelations = ['plan:1', 'writing'].includes(taskId) ? findBenefits(sentences) : []
   const caution = sentences.find(s => /(?:씻지\s*않아도|안\s*씻어도).{0,15}(?:괜찮|깨끗|위생|안전)|씻을\s*필요(?:가)?\s*없|(?:종이컵|일회용품).{0,15}(?:많이|더).{0,6}(?:쓰자|쓰면\s*좋|사용하자|사용합시다)|(?:스무|20)\s*개?에서\s*(?:여든|80)\s*개?로?\s*줄/.test(s))
   const factMatches = facts.flatMap(f => sentences.filter(s => f.groups.every(pattern => pattern.test(s))).map(sentence => ({ fact: f, sentence })))
   const allowedMatches = factMatches.filter(m => task.reference.some(r => r.paragraph === m.fact.paragraph))
-  const sourceMatches = allowedMatches.filter(m => taskId === 'plan:1' ? connectsToProposal(proposal, m.sentence) : taskId !== 'writing' || attribution.test(m.sentence))
-  const supportReasons = taskId === 'plan:1' ? sentences.filter(explainsBenefit) : []
-  const relevant = (relatedSentences.length > 0 || supportReasons.length > 0) && !listOnly
+  const explainedResults = new Set(benefitRelations.map(relation => relation.excerpts.at(-1)))
+  const sourceMatches = allowedMatches.filter(({ sentence }) => taskId === 'plan:1'
+    ? !explainedResults.has(sentence) && connectsToProposal(proposal, sentence)
+    : taskId !== 'writing' || attribution.test(sentence))
+  const relevant = (relatedSentences.length > 0 || benefitRelations.length > 0) && !listOnly
 
   if (caution) add('sourceCheck', 'review', '지문의 약속이나 수치와 다르게 읽힐 수 있는 표현을 찾았어요. 아래 표현을 지문에 나온 약속이나 조사 결과와 비교해 보세요.', [caution], '컵을 어떻게 관리하기로 했고, 사용량은 어느 방향으로 바뀌었나요?', '지문과 다시 비교하기')
   if (listOnly) add('list', 'improve', '낱말을 나열한 부분만으로는 생각 사이의 관계를 확인하기 어려워요. 낱말 두 개를 골라 행동이나 이유를 담은 문장으로 이어 보세요.', [sentences[0] || text], '무엇을 어떻게 하려는지 한 문장으로 말해 볼까요?', '낱말을 문장으로 잇기')
@@ -167,39 +203,45 @@ export function analyseAnswer(taskId: string, answer: string, proposal = ''): As
     const direction = evaluatesProposal ? proposalDirections.find(item => relatedSentences.some(s => item.pattern.test(s))) : undefined
     add('topic', relevant ? 'found' : 'review', relevant ? direction?.feedback ?? '글의 주제와 연결되는 생각을 적으셨습니다.' : '일회용품을 줄이는 주제와의 연결을 아직 분명하게 찾지 못했어요. 다른 표현을 쓴 경우에도 내 생각과 주제의 관계를 직접 확인해 보세요.', relevant ? [relatedSentences[0]] : [])
     if (evaluatesProposal) {
-      const outreach = outreachDirections.find(item => sentences.some(sentence => item.pattern.test(sentence)))
+      const outreach = outreachDirections.find(item => sentences.some(sentence => item.pattern.test(sentence) && !namesSource.test(sentence)))
+      const outreachSentence = outreach && sentences.find(sentence => outreach.pattern.test(sentence) && !namesSource.test(sentence))
       const foundAction = taskId === 'writing' ? ownActions[0] : actions[0]
       const actionable = foundAction && !listOnly && !caution
-      if (outreach && !listOnly) add('proposalApproach', 'found', outreach.feedback, [], outreach.question, '제안하신 방법')
+      if (outreach && outreachSentence && !listOnly) add('proposalApproach', 'found', outreach.feedback, [outreachSentence], outreach.question, '제안하신 방법')
       const guidance = taskId === 'writing' && actions.length > 0 && !foundAction
         ? '우리 반에서는 무엇을 해 보자고 제안하고 싶은지 적어 보세요.'
         : outreach?.question ?? direction?.question ?? '어떤 물건을 어떻게 쓰거나 바꿀지 한 가지 적어 보세요.'
-      const strength = foundAction && outreach?.pattern.test(foundAction)
+      const strength = foundAction && outreach?.pattern.test(foundAction.sentence)
         ? '친구들에게 어떤 행동을 권할지 구체적으로 적으셨습니다.'
         : '어떤 물건에 어떤 행동을 할지 함께 적으셨습니다.'
-      add('action', actionable ? 'found' : 'improve', actionable ? strength : guidance, foundAction ? [foundAction] : [], guidance)
+      add('action', actionable ? 'found' : 'improve', actionable ? strength : guidance, foundAction?.excerpts, guidance)
       if (taskId !== 'writing') {
-        const concrete = actions.find(s => detail.test(s))
-        add('concrete', concrete && !listOnly ? 'found' : 'improve', concrete ? '행동과 함께 실천할 사람·때·장소·순서를 알려 주는 표현이 보여요.' : '실천할 사람, 때, 장소, 순서 중 하나를 행동과 함께 덧붙이면 방법을 더 쉽게 떠올릴 수 있어요.', concrete ? [concrete] : [])
+        const concrete = actions.find(({ sentence }) => detail.test(sentence))
+        add('concrete', concrete && !listOnly ? 'found' : 'improve', concrete ? '행동과 함께 실천할 사람·때·장소·순서를 알려 주는 표현이 보여요.' : '실천할 사람, 때, 장소, 순서 중 하나를 행동과 함께 덧붙이면 방법을 더 쉽게 떠올릴 수 있어요.', concrete?.excerpts)
       }
     }
     if (taskId === 'plan:1') {
-      const reason = supportReasons.find(sentence => connectsToProposal(proposal, sentence))
+      const reason = benefitRelations.find(({ method }) => connectsToProposal(proposal, method))
       const source = sourceMatches[0]?.sentence
-      const support = reason ?? source
-      const found = !!support && !caution && !listOnly
-      const guidance = supportReasons.length || allowedMatches.length
+      const found = !!(reason || source) && !caution && !listOnly
+      const guidance = benefitRelations.length || allowedMatches.length
         ? '첫 번째 칸에서 제안하신 방법과 어떤 관련이 있는지 한 문장으로 이어 보세요.'
         : '제안하신 방법을 쓰면 무엇이 달라지는지, 또는 도움이 되는 근거를 한 가지 적어 보세요.'
       add('evidence', found ? 'found' : 'review', found
         ? reason ? '제안하신 방법이 어떤 변화를 가져오는지 설명하셨습니다.' : '제안을 뒷받침하는 지문 속 내용을 적으셨습니다.'
-        : guidance, found ? [support] : [], guidance, '제안을 뒷받침하는 내용')
+        : guidance, reason?.excerpts ?? (source ? [source] : benefitRelations[0]?.excerpts), guidance, '제안을 뒷받침하는 내용')
     }
     if (taskId === 'writing') {
       const matched = sourceMatches[0]
       add('evidence', matched && !caution && !listOnly ? 'found' : 'review', matched && !caution && !listOnly ? `지문에 나오는 ‘${matched.fact.title}’과 연결되는 표현을 찾았어요. 지문의 뜻과 같고 내 생각에 알맞은 근거인지 직접 확인해 보세요.` : allowedMatches.length > 0 && !attribution.test(text) && taskId === 'writing' ? '지문과 비슷한 내용은 보여요. 지문에서 가져온 근거라면 그 출처와 내 제안과의 관계를 분명하게 밝혀 보세요.' : '지문 속 사실을 근거로 쓴 부분인지 아직 확인하기 어려워요. 관련 문단에서 알맞은 내용을 찾고, 그 뜻을 정확히 옮겼는지 비교해 보세요.', matched && !caution ? [matched.sentence] : [])
     }
-    if (taskId === 'writing' || taskId === 'plan:2') add('reason', reasonSentences.length > 0 && !listOnly && !caution ? 'found' : 'improve', reasonSentences.length > 0 && !listOnly && !caution ? '이유나 조건을 잇는 말과 예상되는 변화를 가까이 적은 부분이 보여요. 그 방법 때문에 실제로 그런 결과가 생기는지도 확인해 보세요.' : '방법 뒤에 왜 도움이 되는지, 어떤 변화가 생기는지 덧붙여 보세요. 연결하는 말만 넣기보다 이유 자체를 설명하는 것이 중요해요.', reasonSentences[0] ? [reasonSentences[0]] : [])
+    if (taskId === 'writing' || taskId === 'plan:2') {
+      const reasons = taskId === 'writing'
+        ? benefitRelations.find(({ method }) => !ownActions.length || connectsToProposal(ownActions[0].sentence, method))?.excerpts
+        : sentences.filter(s => causal.test(s) && outcome.test(s) && (topic.test(s) || /그러면|그래서|그렇게/.test(s))).slice(0, 1)
+      const explained = !!reasons?.length && !listOnly && !caution
+      add('reason', explained ? 'found' : 'improve', explained ? '제안과 그 방법으로 달라지는 점을 연결해 설명하셨습니다.' : '방법 뒤에 왜 도움이 되는지, 어떤 변화가 생기는지 덧붙여 보세요.', reasons)
+    }
   }
 
   const repeating = sentences.find((s, i) => compact(s).length >= 8 && sentences.slice(0, i).some(previous => compact(previous) === compact(s)))

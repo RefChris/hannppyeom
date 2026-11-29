@@ -33,6 +33,16 @@ export function proposalHighlight(record: FeedbackRecord): string | undefined {
   if (approach) return approach.reason
   return checks.find(check => check.id === 'topic' && check.state === 'found')?.reason
 }
+
+export function feedbackExcerpts(record: FeedbackRecord): string[] {
+  const checks = record.assessment.checks ?? []
+  const order = record.taskId === 'plan:1' ? ['sourceCheck', 'evidence', 'topic'] : ['sourceCheck', 'reason', 'action', 'proposalApproach', 'summary', 'reflectionDetail', 'topic']
+  for (const id of order) {
+    const excerpts = checks.find(check => check.id === id)?.matches.filter(part => record.answer.includes(part.replace(/…$/, '')))
+    if (excerpts?.length) return [...new Set(excerpts)]
+  }
+  return []
+}
 export function summarizeFeedback(record: FeedbackRecord): string[] {
   const { checks, nextSteps } = record.assessment
   if (!checks?.length) return nextSteps.slice(0, 2)

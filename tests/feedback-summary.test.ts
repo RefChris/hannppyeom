@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { latestFeedback } from '../src/feedback-contract.ts'
 import { createLocalFeedback } from '../src/feedback-rules.ts'
-import { feedbackReady, proposalHighlight, summarizeFeedback } from '../src/feedback-summary.ts'
+import { feedbackExcerpts, feedbackReady, proposalHighlight, summarizeFeedback } from '../src/feedback-summary.ts'
 test('Only up to two short actions are shown, without process explanations', () => {
   for (const answer of ['컵을 써요.', '컵 재사용 자원 위생 근거 그래서', '우리 반은 자기 컵을 가져옵시다.', '글에서는 컵을 씻지 않아도 깨끗하다고 했어요.']) {
     const result = summarizeFeedback(createLocalFeedback('writing', answer))
@@ -77,4 +77,28 @@ test('A campaign proposal receives a campaign-specific next step and recognizes 
 test('A campaign benefit can refer to the campaign using its poster and intended effect', () => {
   const record = createLocalFeedback('plan:1', '포스터를 붙이면 친구들이 종이컵을 덜 쓰게 돼요.', undefined, '친구들과 캠페인을 할래요.')
   assert.equal(feedbackReady(record), true)
+})
+test('Feedback links a proposal and its message across sentences and quotes the parts it used', () => {
+  const plans = [
+    ['친구들과 캠페인을 열래요.', '종이컵을 덜 쓰자고 친구들에게 알리겠습니다.'],
+    ['교실에 안내문을 붙일래요.', '손수건을 쓰자는 내용을 적어서 친구들에게 전하겠습니다.'],
+  ]
+  for (const [method, message] of plans) {
+    assert.equal(feedbackReady(createLocalFeedback('plan:0', method)), false)
+    const review = createLocalFeedback('plan:0', `${method} ${message}`)
+    assert.equal(feedbackReady(review), true, review.answer)
+    assert.deepEqual(feedbackExcerpts(review), [method.slice(0, -1), message.slice(0, -1)])
+  }
+})
+test('The surrounding method determines whether the same result supports the earlier proposal', () => {
+  const proposal = '친구들과 교실에 안내문을 붙여요.'
+  const benefit = '그러면 일회용품 쓰레기가 줄어들어요.'
+  for (const method of ['포스터로 친구들에게 알릴래요.', '교실에 캠페인 안내문을 붙일래요.']) {
+    const review = createLocalFeedback('plan:1', `${method} ${benefit}`, undefined, proposal)
+    assert.equal(feedbackReady(review), true, review.answer)
+    assert.deepEqual(feedbackExcerpts(review), [method.slice(0, -1), benefit.slice(0, -1)])
+  }
+  const different = createLocalFeedback('plan:1', `텀블러를 챙겨요. ${benefit}`, undefined, proposal)
+  assert.equal(feedbackReady(different), false)
+  assert.match(summarizeFeedback(different)[0], /첫 번째 칸/)
 })
