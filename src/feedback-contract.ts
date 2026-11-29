@@ -1,6 +1,6 @@
 import { paragraphs } from './content.ts'
 
-export const RUBRIC_VERSION = 'grade3-rules-v3'
+export const RUBRIC_VERSION = 'grade3-rules-v4'
 export const CONTENT_VERSION = 'green-classroom-grade3-v3'
 export const MAX_ANSWER_LENGTH = 10000
 export const criterionIds = ['relevance', 'detail', 'expression'] as const
@@ -21,6 +21,17 @@ export type FeedbackRecord = {
   rubricVersion: string; contentVersion: string; assessment: Assessment
 }
 export type FeedbackStore = Record<string, FeedbackRecord[]>
+
+export function firstFeedback(records: FeedbackStore, field: string): FeedbackRecord | undefined {
+  if (field !== 'writing') return records[field]?.[0]
+
+  // Earlier releases also stored writing feedback under a per-submission key.
+  return Object.entries(records)
+    .filter(([key]) => key === 'writing' || key.startsWith('submission:'))
+    .flatMap(([, history]) => history)
+    .filter(record => record.taskId === 'writing')
+    .sort((a, b) => a.evaluatedAt.localeCompare(b.evaluatedAt))[0]
+}
 export type AssessmentTask = {
   id: string; title: string; prompt: string; guidance: string
   labels: Record<CriterionId, string>; reference: { paragraph: number; text: string }[]

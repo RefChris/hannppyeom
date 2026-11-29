@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { firstFeedback } from '../src/feedback-contract.ts'
 import { createLocalFeedback } from '../src/feedback-rules.ts'
-import { proposalHighlight, summarizeFeedback } from '../src/feedback-summary.ts'
+import { feedbackReady, proposalHighlight, summarizeFeedback } from '../src/feedback-summary.ts'
 test('Only up to two short actions are shown, without process explanations', () => {
   for (const answer of ['컵을 써요.', '컵 재사용 자원 위생 근거 그래서', '우리 반은 자기 컵을 가져옵시다.', '글에서는 컵을 씻지 않아도 깨끗하다고 했어요.']) {
     const result = summarizeFeedback(createLocalFeedback('writing', answer))
@@ -19,17 +20,31 @@ test('A missing reason yields a clear one-sentence action', () => {
 })
 test('A recycling intention gets one concrete prompt about what and where to collect', () => {
   const record = createLocalFeedback('plan:0', '저는 재활용을 해볼래요')
-  assert.equal(proposalHighlight(record), '재활용에 대한 생각을 적었어요.')
+  assert.equal(proposalHighlight(record), '재활용에 대한 생각을 적으셨습니다.')
   assert.deepEqual(summarizeFeedback(record), ['어떤 물건을 어디에 모을지 한 가지 적어 보세요.'])
 })
 test('Specific sorting and reuse are recognized as actions', () => {
   for (const answer of ['교실에서 페트병을 재활용함에 넣어요.', '종이와 플라스틱을 따로 모아요.', '학교에 텀블러를 챙겨 가요.']) {
     const record = createLocalFeedback('plan:0', answer)
-    assert.equal(proposalHighlight(record), '어떤 물건에 어떤 행동을 할지 함께 적었어요.', answer)
+    assert.equal(proposalHighlight(record), '어떤 물건에 어떤 행동을 할지 함께 적으셨습니다.', answer)
     assert.equal(record.assessment.checks?.find(check => check.id === 'action')?.state, 'found', answer)
   }
 })
 test('A reduction goal asks for an alternative before asking about time or place', () => {
   const record = createLocalFeedback('plan:0', '우리 반에서 종이컵 사용을 줄일래요.')
   assert.deepEqual(summarizeFeedback(record), ['덜 쓰고 싶은 물건 하나를 골라 대신 무엇을 쓸지 적어 보세요.'])
+})
+test('Only feedback that meets all of its checks is ready to advance', () => {
+  assert.equal(feedbackReady(createLocalFeedback('plan:0', '교실에서 페트병을 재활용함에 넣어요.')), true)
+  assert.equal(feedbackReady(createLocalFeedback('plan:0', '저는 재활용을 해볼래요')), false)
+  assert.equal(feedbackReady(createLocalFeedback('plan:0', '교실에서는 컵을 씻을 필요가 없어요.')), false)
+})
+test('A saved first review survives edits and is shared with older submitted writing records', () => {
+  const first = createLocalFeedback('writing', '첫 번째 초안입니다.', '2026-11-28T08:00:00.000Z')
+  const later = createLocalFeedback('writing', '수정한 초안입니다.', '2026-11-28T08:05:00.000Z')
+  const plan = createLocalFeedback('plan:0', '교실에서 텀블러를 써요.', '2026-11-28T08:10:00.000Z')
+  const records = { writing: [later], 'submission:legacy': [first], 'plan:0': [plan] }
+  assert.equal(firstFeedback(records, 'writing'), first)
+  assert.equal(firstFeedback(records, 'plan:0'), plan)
+  assert.equal(firstFeedback(records, 'plan:1'), undefined)
 })

@@ -1,44 +1,48 @@
 import { createContext, useContext, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CONTENT_VERSION, MAX_ANSWER_LENGTH, RUBRIC_VERSION, getAssessmentTask } from './feedback-contract'
+import { MAX_ANSWER_LENGTH, firstFeedback, getAssessmentTask } from './feedback-contract'
 import type { FeedbackRecord, FeedbackStore } from './feedback-contract'
-import { LOCAL_ENGINE, createLocalFeedback } from './feedback-rules'
+import { createLocalFeedback } from './feedback-rules'
 import { Icon } from './art'
-import { proposalHighlight, summarizeFeedback } from './feedback-summary'
+import { feedbackReady, proposalHighlight, summarizeFeedback } from './feedback-summary'
 
 const FeedbackContext = createContext<{ records: FeedbackStore; onSave: (field: string, record: FeedbackRecord) => void } | null>(null)
 export function FeedbackProvider({ records, onSave, children }: { records: FeedbackStore; onSave: (field: string, record: FeedbackRecord) => void; children: ReactNode }) {
   return <FeedbackContext.Provider value={{ records, onSave }}>{children}</FeedbackContext.Provider>
 }
-function FeedbackResult({ record }: { record: FeedbackRecord }) {
+type FeedbackNext = { label: string; onClick: () => void }
+
+function FeedbackResult({ record, next, edited }: { record: FeedbackRecord; next?: FeedbackNext; edited: boolean }) {
   const highlight = proposalHighlight(record)
-  return <div className="feedback-result feedback-brief" role="status">
-    {highlight && <p className="feedback-highlight">{highlight}</p>}
-    <h3><Icon name="pen" size={18} />이렇게 다듬어 보세요</h3>
-    <ul>{summarizeFeedback(record).map(message => <li key={message}>{message}</li>)}</ul>
+  const ready = feedbackReady(record)
+  return <div className="feedback-result feedback-brief">
+    <div role="status">
+      {edited && <p className="feedback-highlight">처음 작성하신 글에 대한 피드백입니다.</p>}
+      {highlight && <p className="feedback-highlight">{highlight}</p>}
+      <h3><Icon name={ready ? 'check' : 'pen'} size={18} />{ready ? '작성 기준을 충족했습니다' : '이렇게 다듬어 보세요'}</h3>
+      {ready ? (!edited && next && <p className="feedback-highlight">이 내용을 바탕으로 다음 글쓰기를 이어가세요.</p>) : <ul>{summarizeFeedback(record).map(message => <li key={message}>{message}</li>)}</ul>}
+    </div>
+    {ready && !edited && next && <button type="button" className="secondary-button" onClick={next.onClick}>{next.label}<Icon name="arrow" size={16} /></button>}
   </div>
 }
-export function FeedbackPanel({ field, taskId, answer, buttonLabel = '확인하기' }: { field: string; taskId: string; answer: string; buttonLabel?: '확인하기' | '평가 받기' }) {
+export function FeedbackPanel({ field, taskId, answer, buttonLabel = '확인하기', next }: { field: string; taskId: string; answer: string; buttonLabel?: '확인하기' | '평가 받기'; next?: FeedbackNext }) {
   const context = useContext(FeedbackContext)
   if (!context) throw new Error('Feedback provider is missing')
   const { records, onSave } = context
   const [error, setError] = useState({ answer: '', message: '' })
   const task = getAssessmentTask(taskId)!
   const text = answer.trim()
-  const history = records[field] || []
-  const current = history.toReversed().find(r => r.answer === text && r.taskId === taskId && r.model === LOCAL_ENGINE && r.contentVersion === CONTENT_VERSION && r.rubricVersion === RUBRIC_VERSION)
+  const current = firstFeedback(records, field)
   const tooLong = text.length > MAX_ANSWER_LENGTH
   const review = () => {
-    if (!text || tooLong) return
-    if (current) return
+    if (!text || tooLong || current) return
     try { onSave(field, createLocalFeedback(taskId, text)); setError({ answer: text, message: '' }) }
-    catch (e) { setError({ answer: text, message: e instanceof Error ? e.message : '글을 살펴보지 못했어요. 다시 시도해 주세요.' }) }
+    catch (e) { setError({ answer: text, message: e instanceof Error ? e.message : '글을 확인하지 못했습니다. 다시 시도해 주세요.' }) }
   }
   return <section className={`feedback-panel ${current ? 'has-feedback' : ''}`} aria-label={`${task.title} 글 다듬기`}>
-    <div className="feedback-panel-toolbar"><span><Icon name="sprout" size={17} />{buttonLabel === '평가 받기' ? '내가 완성한 글 평가하기' : '내 생각을 함께 살펴봐요'}</span><button type="button" className="feedback-request-button" aria-label={`${task.title} ${buttonLabel}`} disabled={!text || tooLong} onClick={review}><Icon name="search" size={17} />{buttonLabel}</button></div>
-    {tooLong && <p className="feedback-error" role="alert">한 번에 10,000자까지 살펴볼 수 있어요. 작성한 글은 그대로 보관돼요.</p>}
+    <div className="feedback-panel-toolbar"><span><Icon name="sprout" size={17} />피드백은 한 번 받을 수 있습니다.</span><button type="button" className="feedback-request-button" aria-label={`${task.title} ${current ? '피드백 완료' : buttonLabel}`} disabled={!text || tooLong || !!current} onClick={review}><Icon name={current ? 'check' : 'search'} size={17} />{current ? '피드백 완료' : buttonLabel}</button></div>
+    {!current && tooLong && <p className="feedback-error" role="alert">최대 10,000자까지 확인할 수 있습니다. 작성하신 글은 보관됩니다.</p>}
     {error.answer === text && error.message && <p className="feedback-error" role="alert">{error.message}</p>}
-    {current && <FeedbackResult record={current} />}
-    {!current && history.length > 0 && <p className="feedback-stale">지금 쓴 글을 살펴보려면 ‘{buttonLabel}’를 눌러 주세요.</p>}
+    {current && <FeedbackResult record={current} next={next} edited={current.answer !== text} />}
   </section>
 }

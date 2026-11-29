@@ -1,5 +1,10 @@
 import type { FeedbackRecord, RuleCheck } from './feedback-contract.ts'
 
+export function feedbackReady(record: FeedbackRecord): boolean {
+  const checks = record.assessment.checks ?? []
+  return record.assessment.status === 'reviewed' && checks.length > 0 && checks.every(check => check.state === 'found')
+}
+
 function shortAdvice(check: RuleCheck): string {
   switch (check.id) {
     case 'start': case 'list': return '떠오른 낱말을 한 문장으로 이어 보세요.'
@@ -26,7 +31,9 @@ export function proposalHighlight(record: FeedbackRecord): string | undefined {
   return checks.find(check => check.id === 'topic' && check.state === 'found')?.reason
 }
 export function summarizeFeedback(record: FeedbackRecord): string[] {
-  const issues = (record.assessment.checks || []).filter(check => check.state !== 'found')
+  const { checks, nextSteps } = record.assessment
+  if (!checks?.length) return nextSteps.slice(0, 2)
+  const issues = checks.filter(check => check.state !== 'found')
   const starting = issues.find(check => ['start', 'list'].includes(check.id))
   if (starting) return [shortAdvice(starting)]
   if (issues.some(check => check.id === 'action') && issues.some(check => check.id === 'topic')) return ['일회용품을 줄일 방법을 한 문장으로 적어 보세요.']
