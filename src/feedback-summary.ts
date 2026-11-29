@@ -29,6 +29,8 @@ export function proposalHighlight(record: FeedbackRecord): string | undefined {
   const action = checks.find(check => check.id === 'action')
   if (!action) return
   if (action.state === 'found') return action.reason
+  const approach = checks.find(check => check.id === 'proposalApproach')
+  if (approach) return approach.reason
   return checks.find(check => check.id === 'topic' && check.state === 'found')?.reason
 }
 export function summarizeFeedback(record: FeedbackRecord): string[] {
@@ -37,11 +39,12 @@ export function summarizeFeedback(record: FeedbackRecord): string[] {
   const issues = checks.filter(check => check.state !== 'found')
   const starting = issues.find(check => ['start', 'list'].includes(check.id))
   if (starting) return [shortAdvice(starting, record.taskId)]
-  if (issues.some(check => check.id === 'action') && issues.some(check => check.id === 'topic')) return ['일회용품을 줄일 방법을 한 문장으로 적어 보세요.']
+  const approach = checks.some(check => check.id === 'proposalApproach')
+  if (!approach && issues.some(check => check.id === 'action') && issues.some(check => check.id === 'topic')) return ['일회용품을 줄일 방법을 한 문장으로 적어 보세요.']
   const priority = ['sourceCheck', 'copy', 'summary', 'action', 'evidence', 'reason', 'topic', 'reflection', 'reflectionDetail', 'concrete', 'clarity']
   const actionMissing = issues.some(check => check.id === 'action')
   const supportMissing = record.taskId === 'plan:1' && issues.some(check => check.id === 'evidence')
-  const messages = issues.filter(check => (!actionMissing || check.id !== 'concrete') && (!supportMissing || check.id !== 'topic'))
+  const messages = issues.filter(check => (!actionMissing || check.id !== 'concrete') && (!(supportMissing || approach) || check.id !== 'topic'))
     .sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id)).map(check => shortAdvice(check, record.taskId))
   const brief = [...new Set(messages)].slice(0, 2)
   return brief.length ? brief : ['내용이 자연스럽게 이어지는지 한 번 더 읽어 보세요.']

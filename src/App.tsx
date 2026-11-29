@@ -9,7 +9,6 @@ import { Quiz } from './Quiz'
 import { BackgroundQuestions } from './BackgroundQuestions'
 import { StudyLockSettings } from './StudyLockSettings'
 import { FeedbackPanel, FeedbackProvider } from './FeedbackPanel'
-import { firstFeedback } from './feedback-contract'
 import type { FeedbackRecord } from './feedback-contract'
 
 type Page = 'home' | 'map' | 'records' | 'learn' | 'result'
@@ -84,9 +83,9 @@ function App() {
   }, [page, canViewLesson, allDone])
 
   const saveFeedback = useCallback((field: string, record: FeedbackRecord) => {
-    setLearning(s => firstFeedback(s.feedbackRecords, field) ? s : {
-      ...s, feedbackRecords: { ...s.feedbackRecords, [field]: [record] }, savedAt: new Date().toISOString(),
-    })
+    setLearning(s => ({
+      ...s, feedbackRecords: { ...s.feedbackRecords, [field]: [...(s.feedbackRecords[field] ?? []), record].slice(-5) }, savedAt: new Date().toISOString(),
+    }))
   }, [])
   function submitWriting() {
     const submission = { text: learning.draft.trim(), at: new Date().toISOString() }

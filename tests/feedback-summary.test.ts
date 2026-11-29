@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { firstFeedback } from '../src/feedback-contract.ts'
+import { latestFeedback } from '../src/feedback-contract.ts'
 import { createLocalFeedback } from '../src/feedback-rules.ts'
 import { feedbackReady, proposalHighlight, summarizeFeedback } from '../src/feedback-summary.ts'
 test('Only up to two short actions are shown, without process explanations', () => {
@@ -39,14 +39,15 @@ test('Only feedback that meets all of its checks is ready to advance', () => {
   assert.equal(feedbackReady(createLocalFeedback('plan:0', '저는 재활용을 해볼래요')), false)
   assert.equal(feedbackReady(createLocalFeedback('plan:0', '교실에서는 컵을 씻을 필요가 없어요.')), false)
 })
-test('A saved first review survives edits and is shared with older submitted writing records', () => {
+test('The newest review is shown after retrying, including with older submitted writing records', () => {
   const first = createLocalFeedback('writing', '첫 번째 초안입니다.', '2026-11-28T08:00:00.000Z')
   const later = createLocalFeedback('writing', '수정한 초안입니다.', '2026-11-28T08:05:00.000Z')
   const plan = createLocalFeedback('plan:0', '교실에서 텀블러를 써요.', '2026-11-28T08:10:00.000Z')
   const records = { writing: [later], 'submission:legacy': [first], 'plan:0': [plan] }
-  assert.equal(firstFeedback(records, 'writing'), first)
-  assert.equal(firstFeedback(records, 'plan:0'), plan)
-  assert.equal(firstFeedback(records, 'plan:1'), undefined)
+  assert.equal(latestFeedback(records, 'writing'), later)
+  assert.equal(latestFeedback({ 'submission:legacy': [first] }, 'writing'), first)
+  assert.equal(latestFeedback(records, 'plan:0'), plan)
+  assert.equal(latestFeedback(records, 'plan:1'), undefined)
 })
 test('The second prompt accepts a benefit that supports the first proposal', () => {
   const record = createLocalFeedback('plan:1', '재활용 박스를 만들면친구들이 재활용을 더 할수 있어요!', undefined, '저는 재활용을 해볼래요')
@@ -62,4 +63,18 @@ test('The second prompt distinguishes a different proposal and accepts a related
   const matched = createLocalFeedback('plan:1', fact, undefined, '교실에 여분의 다회용 컵을 준비해요.')
   assert.equal(feedbackReady(matched), true)
   assert.match(proposalHighlight(matched) ?? '', /지문 속 내용/)
+})
+test('A campaign proposal receives a campaign-specific next step and recognizes a revised message', () => {
+  const original = createLocalFeedback('plan:0', '친구들과 캠페인을 해볼래요!')
+  assert.equal(proposalHighlight(original), '캠페인으로 친구들의 참여를 이끌자는 제안입니다.')
+  assert.deepEqual(summarizeFeedback(original), ['캠페인에서 친구들에게 어떤 일회용품을 줄이자고 할지 한 가지 정해 보세요.'])
+  assert.equal(feedbackReady(original), false)
+
+  const revised = createLocalFeedback('plan:0', '친구들과 종이컵을 덜 쓰자는 캠페인을 해볼래요!')
+  assert.equal(feedbackReady(revised), true)
+  assert.equal(latestFeedback({ 'plan:0': [original, revised] }, 'plan:0'), revised)
+})
+test('A campaign benefit can refer to the campaign using its poster and intended effect', () => {
+  const record = createLocalFeedback('plan:1', '포스터를 붙이면 친구들이 종이컵을 덜 쓰게 돼요.', undefined, '친구들과 캠페인을 할래요.')
+  assert.equal(feedbackReady(record), true)
 })

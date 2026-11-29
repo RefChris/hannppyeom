@@ -46,11 +46,19 @@ const proposalDirections = [
   { pattern: /재사용|다시\s*(?:쓰|사용)|여러\s*번/, feedback: '물건을 다시 쓰려는 생각을 적으셨습니다.', question: '어떤 물건을 다시 쓸지 한 가지 적어 보세요.' },
   { pattern: /줄이|줄일|줄여|덜\s*(?:쓰|버리)|아끼|절약/, feedback: '쓰레기를 줄이거나 자원을 아끼려는 생각을 적으셨습니다.', question: '덜 쓰고 싶은 물건 하나를 골라 대신 무엇을 쓸지 적어 보세요.' },
 ]
+const outreachDirections = [
+  { pattern: /캠페인/, feedback: '캠페인으로 친구들의 참여를 이끌자는 제안입니다.', question: '캠페인에서 친구들에게 어떤 일회용품을 줄이자고 할지 한 가지 정해 보세요.' },
+  { pattern: /포스터|안내문|팻말|표지판/, feedback: '글이나 그림으로 친구들에게 알리자는 제안입니다.', question: '안내문을 본 친구들이 어떤 행동을 하면 좋을지 한 가지 적어 보세요.' },
+  { pattern: /방송|발표|알리(?:기|고|겠|자)/, feedback: '친구들에게 직접 알리자는 제안입니다.', question: '친구들에게 어떤 물건을 줄이고 무엇을 대신 쓰자고 할지 적어 보세요.' },
+]
+const outreachMessage = /(?:종이\s*컵|비닐\s*봉지|일회용\s*(?:수저|빨대|접시)).{0,16}(?:덜|줄|쓰지|안\s*쓰)|(?:다회용\s*컵|개인\s*컵|텀블러|손수건|장바구니).{0,14}(?:쓰|사용|챙기|가져)|(?:분리\s*(?:수거|배출)|재활용).{0,12}(?:하자|하라고|하도록)/
 const practicalMethod = /가져|챙|씻|말리|말려|빌리|빌려|돌려|다시\s*(?:쓰|사용)|재사용|나눠|나누|바꾸|모으|모아|담[아을]|준비|보관|쓰지\s*않|버리지\s*않|사용하|사용합|사용해|쓰자|써요|씁|쓰면|쓰겠|쓸/
 const recyclableItem = /종이|플라스틱|페트병|캔|병뚜껑|유리병|상자|우유\s*팩|신문|비닐|컵/
 const sorting = /분리|따로|나눠|나누|재활용(?:함|통|통에)|수거함/
 
 function hasProposalMethod(sentence: string) {
+  if (outreachDirections.some(direction => direction.pattern.test(sentence))) return outreachMessage.test(sentence)
+  if (/(?:재활용|분리\s*(?:수거|배출))\s*(?:함|박스|상자|통)/.test(sentence) && /만들|두|놓|설치|준비/.test(sentence)) return true
   if (recyclableItem.test(sentence) && sorting.test(sentence)) return true
   return object.test(sentence) && practicalMethod.test(sentence)
 }
@@ -59,7 +67,7 @@ const actor = /우리(?:도|는|가|\s*반)?|나는|내가|각자|친구|사용�
 const detail = /우리\s*반|각자|친구|사용한\s*사람|당번|마신\s*뒤|사용한\s*뒤|사용\s*후|매일|일주일|학교|교실|생일\s*파티|잔치|급식|아침|점심|이름표|보관대|가방|먼저|다음에|돌려놓/
 const causal = /왜냐|때문|그래서|그러면|그러므로|따라서|덕분|그렇게\s*하면|방법을\s*쓰면|(?:하|쓰|오|두|으|지키|빌리|씻으|준비하|챙기|바꾸|가져가|담으)면/
 const outcome = /줄|덜|아끼|절약|깨끗|위생|안전|참여|함께|누구나|모두|버리지|쓰지|사용하지|오래|변화|확인|낭비|다시/
-const supportCondition = /왜냐하면|그래서|그러면|따라서|덕분에|(?:만들|설치하|모으|넣으|두|놓으|하|쓰|오|지키|빌리|씻으|챙기|바꾸|담으)면/
+const supportCondition = /왜냐하면|그래서|그러면|따라서|덕분에|(?:만들|설치하|모으|넣으|두|놓으|붙이|알리|보여\s*주|하|쓰|오|지키|빌리|씻으|챙기|바꾸|담으)면/
 const supportEffect = /줄|덜\s*(?:쓰|버리)|아끼|절약|깨끗|위생|참여|낭비|(?:재활용|분리\s*(?:배출|수거)).{0,12}(?:더|쉽|늘|편)|(?:다시\s*쓸|여러\s*번\s*쓸)\s*수/
 const proposalThemes = [
   proposalDirections[0].pattern,
@@ -78,8 +86,10 @@ function explainsBenefit(sentence: string) {
 
 function connectsToProposal(proposal: string, sentence: string) {
   if (!proposal || /이\s*방법|그\s*방법|이렇게|그렇게|그러면/.test(sentence)) return true
+  const outreach = outreachDirections.some(direction => direction.pattern.test(proposal))
+  if (outreach && outreachDirections.some(direction => direction.pattern.test(sentence))) return true
   const themes = proposalThemes.filter(theme => theme.test(proposal))
-  return !themes.length || themes.some(theme => theme.test(sentence))
+  return themes.length ? themes.some(theme => theme.test(sentence)) : !outreach
 }
 const attribution = /지문|글(?:에서|에서는|에\s*따르면|을\s*보면|에서처럼)|친구들은|글\s*속|여든|스무|예순|80|20|60/
 const reflection = /알게|알았|배웠|깨달|새롭|처음에는|지금은|생각이|생각했|느꼈|앞으로|중요|필요/
@@ -157,12 +167,17 @@ export function analyseAnswer(taskId: string, answer: string, proposal = ''): As
     const direction = evaluatesProposal ? proposalDirections.find(item => relatedSentences.some(s => item.pattern.test(s))) : undefined
     add('topic', relevant ? 'found' : 'review', relevant ? direction?.feedback ?? '글의 주제와 연결되는 생각을 적으셨습니다.' : '일회용품을 줄이는 주제와의 연결을 아직 분명하게 찾지 못했어요. 다른 표현을 쓴 경우에도 내 생각과 주제의 관계를 직접 확인해 보세요.', relevant ? [relatedSentences[0]] : [])
     if (evaluatesProposal) {
+      const outreach = outreachDirections.find(item => sentences.some(sentence => item.pattern.test(sentence)))
       const foundAction = taskId === 'writing' ? ownActions[0] : actions[0]
       const actionable = foundAction && !listOnly && !caution
+      if (outreach && !listOnly) add('proposalApproach', 'found', outreach.feedback, [], outreach.question, '제안하신 방법')
       const guidance = taskId === 'writing' && actions.length > 0 && !foundAction
         ? '우리 반에서는 무엇을 해 보자고 제안하고 싶은지 적어 보세요.'
-        : direction?.question ?? '어떤 물건을 어떻게 쓰거나 바꿀지 한 가지 적어 보세요.'
-      add('action', actionable ? 'found' : 'improve', actionable ? '어떤 물건에 어떤 행동을 할지 함께 적으셨습니다.' : guidance, foundAction ? [foundAction] : [], guidance)
+        : outreach?.question ?? direction?.question ?? '어떤 물건을 어떻게 쓰거나 바꿀지 한 가지 적어 보세요.'
+      const strength = foundAction && outreach?.pattern.test(foundAction)
+        ? '친구들에게 어떤 행동을 권할지 구체적으로 적으셨습니다.'
+        : '어떤 물건에 어떤 행동을 할지 함께 적으셨습니다.'
+      add('action', actionable ? 'found' : 'improve', actionable ? strength : guidance, foundAction ? [foundAction] : [], guidance)
       if (taskId !== 'writing') {
         const concrete = actions.find(s => detail.test(s))
         add('concrete', concrete && !listOnly ? 'found' : 'improve', concrete ? '행동과 함께 실천할 사람·때·장소·순서를 알려 주는 표현이 보여요.' : '실천할 사람, 때, 장소, 순서 중 하나를 행동과 함께 덧붙이면 방법을 더 쉽게 떠올릴 수 있어요.', concrete ? [concrete] : [])

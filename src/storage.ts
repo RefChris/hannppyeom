@@ -33,10 +33,10 @@ export function loadState(): { state: LearningState; warning: string } {
       }
     }
     const supportHistory = feedbackRecords['plan:1']
-    const firstSupportReview = supportHistory?.[0]
-    if (firstSupportReview?.taskId === 'plan:1' && firstSupportReview.proposal === undefined) {
+    const supportReview = supportHistory?.at(-1)
+    if (supportReview?.taskId === 'plan:1' && supportReview.proposal === undefined) {
       const proposal = s.plan[0].trim().slice(0, MAX_ANSWER_LENGTH)
-      supportHistory[0] = { ...firstSupportReview, proposal, rubricVersion: RUBRIC_VERSION, assessment: analyseAnswer('plan:1', firstSupportReview.answer, proposal) }
+      supportHistory[supportHistory.length - 1] = { ...supportReview, proposal, rubricVersion: RUBRIC_VERSION, assessment: analyseAnswer('plan:1', supportReview.answer, proposal) }
     }
     // Keep old answers and attempts. Only previously submitted answers count as checked.
     const previousChecked = numbers(s.quizChecked, 5, -1, 3) ? [...s.quizChecked] : s.quizReview && s.attempts.length > 0 ? [...s.attempts.at(-1).answers] : [-1, -1, -1, -1, -1]
