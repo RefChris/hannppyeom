@@ -1,6 +1,11 @@
 package com.hannppyeom.app;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -22,6 +27,9 @@ import org.json.JSONObject;
 /** Reading cover displayed above keyguard; finishing never dismisses the system lock. */
 public class StudyLockActivity extends Activity {
     private boolean closing = false;
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { closeCover(); }
+    };
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private TextView text(String value, int size, int color) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color);
@@ -88,9 +96,6 @@ public class StudyLockActivity extends Activity {
         int cream = Color.rgb(240, 245, 229);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.rgb(22, 60, 48)); layout.setPadding(dp(26), dp(24), dp(26), dp(24));
-        layout.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(dp(26) + insets.getSystemWindowInsetLeft(), dp(24) + insets.getSystemWindowInsetTop(), dp(26) + insets.getSystemWindowInsetRight(), dp(24) + insets.getSystemWindowInsetBottom()); return insets;
-        });
         TextView clock = text(new SimpleDateFormat("HH:mm", Locale.KOREAN).format(new Date()), 42, cream);
         clock.setGravity(Gravity.CENTER); layout.addView(clock);
         ScrollView scroll = new ScrollView(this);
@@ -118,6 +123,12 @@ public class StudyLockActivity extends Activity {
         Button close = new Button(this); close.setText("학습 화면 닫기"); close.setOnClickListener(v -> closeCover()); layout.addView(close);
         layout.addView(text("원래 휴대폰의 보안 잠금은 그대로 유지돼요.", 12, Color.rgb(191, 217, 174)));
         setContentView(layout);
+        SafeArea.apply(layout, dp(26), dp(24), false);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        registered = true;
     }
+    private boolean registered;
+    @Override protected void onDestroy() { if (registered) unregisterReceiver(screenOff); super.onDestroy(); }
     private void closeCover() { if (!closing) { closing = true; finish(); } }
 }

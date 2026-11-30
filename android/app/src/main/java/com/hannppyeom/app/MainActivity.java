@@ -11,12 +11,14 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -29,10 +31,14 @@ public class MainActivity extends Activity {
     private static final String CHANNEL = "study-lock";
     private static final int NOTIFICATION = 7;
     private WebView webView;
+    private boolean pendingAutoPermission;
+    private static final int AUTO_NOTIFICATION = 9;
     private final Map<String, String> headers = new HashMap<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        pendingAutoPermission = state != null && state.getBoolean("pendingAutoPermission", false);
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("_headers")))) {
             boolean global = false;
             for (String line; (line = reader.readLine()) != null;) {
@@ -44,10 +50,6 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) { finish(); return; }
         webView = new WebView(this);
-        webView.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -68,7 +70,11 @@ public class MainActivity extends Activity {
                 catch (Exception e) { return error(404, "Not Found"); }
             }
         });
-        setContentView(webView);
+        FrameLayout safeRoot = new FrameLayout(this);
+        safeRoot.setBackgroundColor(getColor(R.color.app_system_bar_background));
+        safeRoot.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(safeRoot);
+        SafeArea.apply(safeRoot, 0, 0, true);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { if (webView.canGoBack()) webView.goBack(); else moveTaskToBack(true); });
         webView.loadUrl("https://" + HOST + "/#home");
@@ -85,6 +91,21 @@ public class MainActivity extends Activity {
         return "text/plain";
     }
     public class StudyBridge {
+        @JavascriptInterface public boolean isAutoStudyLockEnabled() {
+            return Settings.canDrawOverlays(MainActivity.this) && StudyLockService.running;
+        }
+        @JavascriptInterface public void enableAutoStudyLock() {
+            runOnUiThread(() -> {
+                if (!Settings.canDrawOverlays(MainActivity.this)) {
+                    pendingAutoPermission = true;
+                    try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                    catch (RuntimeException error) { pendingAutoPermission = false; Toast.makeText(MainActivity.this, "휴대폰 설정에서 한뼘의 다른 앱 위에 표시를 허용해 주세요.", Toast.LENGTH_LONG).show(); }
+                } else requestAutoNotification();
+            });
+        }
+        @JavascriptInterface public void disableAutoStudyLock() {
+            runOnUiThread(() -> { StudyLockService.disable(MainActivity.this); Toast.makeText(MainActivity.this, "잠금화면 자동 표시를 껐어요.", Toast.LENGTH_SHORT).show(); });
+        }
         @JavascriptInterface public void openStudyLock() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, StudyLockActivity.class))); }
         @JavascriptInterface public void enableStudyNotification() {
             runOnUiThread(() -> {
@@ -97,8 +118,38 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { getSystemService(NotificationManager.class).cancel(NOTIFICATION); Toast.makeText(MainActivity.this, "학습 잠금화면 알림을 껐어요.", Toast.LENGTH_SHORT).show(); });
         }
     }
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendingAutoPermission) {
+            pendingAutoPermission = false;
+            if (Settings.canDrawOverlays(this)) requestAutoNotification();
+            else Toast.makeText(this, "권한을 허용하지 않아 자동 표시가 꺼져 있어요.", Toast.LENGTH_LONG).show();
+        } else if (Settings.canDrawOverlays(this) && !StudyLockService.running
+            && getSharedPreferences(StudyLockService.PREFS, MODE_PRIVATE).getBoolean(StudyLockService.ENABLED, false)) startAutoStudyLock();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("pendingAutoPermission", pendingAutoPermission);
+        super.onSaveInstanceState(state);
+    }
+    private void requestAutoNotification() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, AUTO_NOTIFICATION);
+        else startAutoStudyLock();
+    }
+    private void startAutoStudyLock() {
+        if (!Settings.canDrawOverlays(this)) return;
+        getSharedPreferences(StudyLockService.PREFS, MODE_PRIVATE).edit().putBoolean(StudyLockService.ENABLED, true).apply();
+        try {
+            startForegroundService(new Intent(this, StudyLockService.class));
+            Toast.makeText(this, "자동 표시를 켰어요. 휴대폰을 잠갔다 켜 보세요.", Toast.LENGTH_LONG).show();
+        } catch (RuntimeException error) {
+            StudyLockService.disable(this);
+            Toast.makeText(this, "자동 표시를 시작하지 못했어요. 앱에서 다시 켜 주세요.", Toast.LENGTH_LONG).show();
+        }
+    }
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if (request == AUTO_NOTIFICATION) { startAutoStudyLock(); return; }
         if (request == NOTIFICATION && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) showStudyNotification();
         else if (request == NOTIFICATION) Toast.makeText(this, "알림이 꺼져 있어요. 앱 안의 체험 버튼은 계속 쓸 수 있어요.", Toast.LENGTH_LONG).show();
     }
