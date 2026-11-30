@@ -2,6 +2,7 @@ package com.hannppyeom.app;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.SpannableString;
@@ -55,10 +56,25 @@ public class StudyLockActivity extends Activity {
         clock.setGravity(Gravity.CENTER); layout.addView(clock);
         ScrollView scroll = new ScrollView(this);
         LinearLayout story = new LinearLayout(this); story.setOrientation(LinearLayout.VERTICAL);
-        TextView title = text(content.optString("title"), 26, cream); title.setAccessibilityHeading(true); story.addView(title);
-        story.addView(studyText(content.optString("definition"), 17, cream, 2));
         int softGreen = Color.rgb(204, 226, 188);
-        story.addView(studyText("예를 들어, " + content.optString("example"), 14, softGreen, 4));
+        LinearLayout definitionCard = new LinearLayout(this);
+        definitionCard.setOrientation(LinearLayout.VERTICAL);
+        definitionCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+        GradientDrawable cardBackground = new GradientDrawable();
+        cardBackground.setColor(Color.rgb(36, 84, 65));
+        cardBackground.setCornerRadius(dp(12));
+        cardBackground.setStroke(dp(1), Color.rgb(83, 121, 99));
+        definitionCard.setBackground(cardBackground);
+        definitionCard.setElevation(dp(3));
+
+        TextView title = studyText(content.optString("title"), 20, cream, 3);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setAccessibilityHeading(true);
+        definitionCard.addView(title);
+        definitionCard.addView(studyText(content.optString("definition"), 15, cream, 2));
+        definitionCard.addView(studyText("예를 들어, " + content.optString("example"), 13, softGreen, 3));
+        story.addView(definitionCard);
         TextView glossaryTitle = studyText(content.optString("glossaryTitle"), 16, softGreen, 8);
         glossaryTitle.setTypeface(null, Typeface.BOLD);
         glossaryTitle.setAccessibilityHeading(true);

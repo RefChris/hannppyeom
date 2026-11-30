@@ -59,7 +59,18 @@
   .background-glossary { grid-template-columns: minmax(0, 1fr); font-size: 14px; }
 }
 
-.study-lock-preview .study-lock-example { color: #cce2bc; }
+.study-lock-preview .study-lock-definition {
+  max-width: 360px;
+  margin-inline: auto;
+  padding: 12px 14px;
+  background: #245441;
+  border: 1px solid #537963;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #0e2c21;
+}
+.study-lock-preview .study-lock-definition h3 { margin: 0 0 5px; font-size: 19px; }
+.study-lock-preview .study-lock-definition p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
+.study-lock-preview .study-lock-definition .study-lock-example { color: #cce2bc; font-size: 13px; }
 .study-lock-preview h4 { margin: 14px 0 3px; color: #cce2bc; }
 .study-lock-preview .background-glossary { grid-template-columns: minmax(0, 1fr); font-size: 14px; }
 .study-lock-preview .background-glossary > div { grid-template-columns: 4.5em minmax(0, 1fr); padding: 5px 0; border-color: #ffffff28; }
