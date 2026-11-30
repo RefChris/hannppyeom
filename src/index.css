@@ -41,38 +41,35 @@
 }
 .background-glossary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   margin: 8px 0 0;
 }
 .background-glossary > div {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  gap: 8px;
-  align-items: baseline;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f0f5e8;
+  box-shadow: 0 1px 0 #e2ead9;
 }
 .background-glossary dt { color: var(--green); font-weight: 700; }
-.background-glossary dd { margin: 0; line-height: 1.6; }
-@media (max-width: 620px) {
-  .background-glossary { grid-template-columns: minmax(0, 1fr); font-size: 14px; }
+.background-glossary dd { margin: 3px 0 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 740px) {
+  .background-glossary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.study-lock-preview .study-lock-definition {
-  max-width: 360px;
-  margin-inline: auto;
-  padding: 12px 14px;
-  background: #245441;
-  border: 1px solid #537963;
-  border-radius: 12px;
-  box-shadow: 0 3px 0 #0e2c21;
-}
-.study-lock-preview .study-lock-definition h3 { margin: 0 0 5px; font-size: 19px; }
-.study-lock-preview .study-lock-definition p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
-.study-lock-preview .study-lock-definition .study-lock-example { color: #cce2bc; font-size: 13px; }
+.study-lock-preview .study-lock-example { color: #cce2bc; }
 .study-lock-preview h4 { margin: 14px 0 3px; color: #cce2bc; }
-.study-lock-preview .background-glossary { grid-template-columns: minmax(0, 1fr); font-size: 14px; }
-.study-lock-preview .background-glossary > div { grid-template-columns: 4.5em minmax(0, 1fr); padding: 5px 0; border-color: #ffffff28; }
-.study-lock-preview .background-glossary dt { color: inherit; }
+.study-lock-preview .background-glossary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.study-lock-preview .background-glossary > div {
+  background: #245441;
+  border-color: #537963;
+  box-shadow: 0 1px 0 #0e2c21;
+}
+.study-lock-preview .background-glossary dt { color: #f2f6e9; font-size: 14px; }
+.study-lock-preview .background-glossary dd { font-size: 13px; }
 .study-lock-preview input[type=range] { margin-top: 4px; }
+@media (max-width: 340px) {
+  .study-lock-preview .background-glossary { grid-template-columns: minmax(0, 1fr); }
+}

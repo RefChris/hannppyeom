@@ -1,13 +1,11 @@
 package com.hannppyeom.app;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.graphics.Typeface;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -36,6 +34,47 @@ public class StudyLockActivity extends Activity {
         view.setLineSpacing(dp(3), 1);
         return view;
     }
+    private void addGlossary(LinearLayout story, JSONArray words, int cream, int softGreen) {
+        if (words == null) return;
+        Configuration screen = getResources().getConfiguration();
+        int columns = screen.screenWidthDp >= 340 && screen.fontScale <= 1.2f ? 2 : 1;
+        int column = 0;
+        LinearLayout row = null;
+        for (int i = 0; i < words.length(); i++) {
+            JSONObject entry = words.optJSONObject(i);
+            if (entry == null) continue;
+            String word = entry.optString("word");
+            String meaning = entry.optString("meaning");
+            if (word.isEmpty() || meaning.isEmpty()) continue;
+
+            if (column == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setBaselineAligned(false);
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+                rowParams.bottomMargin = dp(8);
+                story.addView(row, rowParams);
+            }
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(9), dp(6), dp(9), dp(6));
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(Color.rgb(36, 84, 65));
+            background.setCornerRadius(dp(8));
+            background.setStroke(dp(1), Color.rgb(83, 121, 99));
+            card.setBackground(background);
+
+            TextView term = studyText(word, 14, cream, 0);
+            term.setTypeface(null, Typeface.BOLD);
+            card.addView(term);
+            card.addView(studyText(meaning, 13, softGreen, 2));
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -1, 1);
+            if (column > 0) cardParams.setMarginStart(dp(8));
+            row.addView(card, cardParams);
+            column = (column + 1) % columns;
+        }
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setShowWhenLocked(true);
@@ -57,41 +96,17 @@ public class StudyLockActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout story = new LinearLayout(this); story.setOrientation(LinearLayout.VERTICAL);
         int softGreen = Color.rgb(204, 226, 188);
-        LinearLayout definitionCard = new LinearLayout(this);
-        definitionCard.setOrientation(LinearLayout.VERTICAL);
-        definitionCard.setPadding(dp(14), dp(10), dp(14), dp(10));
-
-        GradientDrawable cardBackground = new GradientDrawable();
-        cardBackground.setColor(Color.rgb(36, 84, 65));
-        cardBackground.setCornerRadius(dp(12));
-        cardBackground.setStroke(dp(1), Color.rgb(83, 121, 99));
-        definitionCard.setBackground(cardBackground);
-        definitionCard.setElevation(dp(3));
-
-        TextView title = studyText(content.optString("title"), 20, cream, 3);
-        title.setTypeface(null, Typeface.BOLD);
+        TextView title = text(content.optString("title"), 26, cream);
         title.setAccessibilityHeading(true);
-        definitionCard.addView(title);
-        definitionCard.addView(studyText(content.optString("definition"), 15, cream, 2));
-        definitionCard.addView(studyText("예를 들어, " + content.optString("example"), 13, softGreen, 3));
-        story.addView(definitionCard);
+        story.addView(title);
+        story.addView(studyText(content.optString("definition"), 17, cream, 2));
+        story.addView(studyText("예를 들어, " + content.optString("example"), 14, softGreen, 4));
+
         TextView glossaryTitle = studyText(content.optString("glossaryTitle"), 16, softGreen, 8);
         glossaryTitle.setTypeface(null, Typeface.BOLD);
         glossaryTitle.setAccessibilityHeading(true);
         story.addView(glossaryTitle);
-        JSONArray words = content.optJSONArray("words");
-        if (words != null) {
-            for (int i = 0; i < words.length(); i++) {
-                JSONObject entry = words.optJSONObject(i);
-                if (entry == null) continue;
-                String word = entry.optString("word");
-                String meaning = entry.optString("meaning");
-                if (word.isEmpty() || meaning.isEmpty()) continue;
-                SpannableString line = new SpannableString(word + " · " + meaning);
-                line.setSpan(new StyleSpan(Typeface.BOLD), 0, word.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                story.addView(studyText(line, 15, cream, 4));
-            }
-        }
+        addGlossary(story, content.optJSONArray("words"), cream, softGreen);
         scroll.addView(story); layout.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         layout.addView(text("오른쪽 끝까지 밀어서 닫기", 14, cream));
         SeekBar slider = new SeekBar(this); slider.setMax(100); slider.setContentDescription("오른쪽 끝까지 밀어 학습 화면 닫기");
