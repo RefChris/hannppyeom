@@ -6,7 +6,7 @@ export const chapter = {
 }
 
 export const steps = [
-  { title: '배경지식 익히기', short: '배경지식', description: '낱말과 생각의 씨앗을 만나요', time: '3~5분', icon: 'sprout' },
+  { title: '배경지식 익히기', short: '배경지식', description: '재활용의 뜻과 글에 나오는 낱말을 알아봐요', time: '1~2분', icon: 'sprout' },
   { title: '지문 읽기', short: '읽기', description: '찬찬히 읽으며 뜻을 찾아요', time: '5~8분', icon: 'book' },
   { title: '문제 풀기', short: '문제', description: '글 속에서 근거를 발견해요', time: '5~7분', icon: 'search' },
   { title: '생각 글쓰기', short: '글쓰기', description: '나의 생각을 글로 펼쳐요', time: '7~10분', icon: 'pen' },
@@ -17,6 +17,15 @@ export const words = [
   { word: '재사용', meaning: '한 번 쓴 물건을 버리지 않고 다시 쓰는 것이에요.', example: '예: 물병을 씻어서 다시 사용해요.', icon: 'refresh' },
   { word: '실천', meaning: '생각하거나 약속한 일을 행동으로 옮기는 것이에요.', example: '예: 내 컵을 챙기기로 하고 가방에 넣어요.', icon: 'check' },
   { word: '제안', meaning: '함께 해 볼 일이나 방법을 내놓는 것이에요.', example: '예: “우리 반에 컵 보관함을 만들자.”', icon: 'bulb' },
+]
+
+export const backgroundWords = [
+  words[0],
+  words[1],
+  { word: '다회용', meaning: '여러 번 사용할 수 있다는 뜻이에요.' },
+  { word: '자원', meaning: '나무나 물처럼 물건을 만드는 데 쓰는 재료예요.' },
+  { word: '위생', meaning: '건강을 지키려고 몸이나 주변을 깨끗하게 하는 일이에요.' },
+  { word: '여분', meaning: '필요한 것보다 더 준비해 둔 것이에요.' },
 ]
 
 export const paragraphs = [
