@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { backgroundWords, chapter, steps, words, paragraphs, questions } from './content'
+import { backgroundLesson, chapter, steps, words, paragraphs, questions } from './content'
 import { freshState, loadState, STORAGE_KEY } from './storage'
 import type { LearningState } from './storage'
 import { GardenArt, Icon } from './art'
@@ -169,13 +169,13 @@ function App() {
           {current === 0 && <div className="lesson-body">
             <section className="surface background-overview">
               <div className="background-definition">
-                <h2>재활용의 뜻</h2>
-                <p>쓰고 난 물건을 모아 새 물건을 만드는 재료로 다시 쓰는 일이에요.</p>
-                <p>예를 들어, 헌 종이를 모아 새 종이를 만들 수 있어요.</p>
+                <h2>{backgroundLesson.title}</h2>
+                <p>{backgroundLesson.definition}</p>
+                <p>예를 들어, {backgroundLesson.example}</p>
               </div>
-              <h2>읽기 전에 알아둘 낱말</h2>
+              <h2>{backgroundLesson.glossaryTitle}</h2>
               <dl className="background-glossary">
-                {backgroundWords.map(({ word, meaning }) => <div key={word}><dt>{word}</dt><dd>{meaning}</dd></div>)}
+                {backgroundLesson.words.map(({ word, meaning }) => <div key={word}><dt>{word}</dt><dd>{meaning}</dd></div>)}
               </dl>
             </section>
             <div className="lesson-actions"><button className="primary-button" onClick={() => finish(0)}>지문 읽으러 가기<Icon name="arrow" size={19} /></button></div>

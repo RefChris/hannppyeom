@@ -3,6 +3,10 @@ package com.hannppyeom.app;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -13,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Reading cover displayed above keyguard; finishing never dismisses the system lock. */
@@ -22,6 +27,13 @@ public class StudyLockActivity extends Activity {
     private TextView text(String value, int size, int color) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color);
         view.setPadding(0, dp(12), 0, dp(12)); view.setLineSpacing(dp(7), 1); return view;
+    }
+    private TextView studyText(CharSequence value, int size, int color, int spacing) {
+        TextView view = text("", size, color);
+        view.setText(value);
+        view.setPadding(0, dp(spacing), 0, dp(spacing));
+        view.setLineSpacing(dp(3), 1);
+        return view;
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -41,12 +53,29 @@ public class StudyLockActivity extends Activity {
         });
         TextView clock = text(new SimpleDateFormat("HH:mm", Locale.KOREAN).format(new Date()), 42, cream);
         clock.setGravity(Gravity.CENTER); layout.addView(clock);
-        layout.addView(text("잠깐, 한 뼘 읽기", 14, Color.rgb(191, 217, 174)));
         ScrollView scroll = new ScrollView(this);
         LinearLayout story = new LinearLayout(this); story.setOrientation(LinearLayout.VERTICAL);
         TextView title = text(content.optString("title"), 26, cream); title.setAccessibilityHeading(true); story.addView(title);
-        story.addView(text(content.optString("passage"), 19, cream));
-        story.addView(text(content.optString("prompt"), 16, Color.rgb(204, 226, 188)));
+        story.addView(studyText(content.optString("definition"), 17, cream, 2));
+        int softGreen = Color.rgb(204, 226, 188);
+        story.addView(studyText("예를 들어, " + content.optString("example"), 14, softGreen, 4));
+        TextView glossaryTitle = studyText(content.optString("glossaryTitle"), 16, softGreen, 8);
+        glossaryTitle.setTypeface(null, Typeface.BOLD);
+        glossaryTitle.setAccessibilityHeading(true);
+        story.addView(glossaryTitle);
+        JSONArray words = content.optJSONArray("words");
+        if (words != null) {
+            for (int i = 0; i < words.length(); i++) {
+                JSONObject entry = words.optJSONObject(i);
+                if (entry == null) continue;
+                String word = entry.optString("word");
+                String meaning = entry.optString("meaning");
+                if (word.isEmpty() || meaning.isEmpty()) continue;
+                SpannableString line = new SpannableString(word + " · " + meaning);
+                line.setSpan(new StyleSpan(Typeface.BOLD), 0, word.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                story.addView(studyText(line, 15, cream, 4));
+            }
+        }
         scroll.addView(story); layout.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         layout.addView(text("오른쪽 끝까지 밀어서 닫기", 14, cream));
         SeekBar slider = new SeekBar(this); slider.setMax(100); slider.setContentDescription("오른쪽 끝까지 밀어 학습 화면 닫기");
